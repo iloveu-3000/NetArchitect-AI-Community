@@ -1,0 +1,59 @@
+{
+  "project": "NetArchitect AI training office",
+  "revision": 1,
+  "site": "Head office",
+  "request": {
+    "department": "Sales",
+    "devices": {
+      "laptops": 25,
+      "phones": 25,
+      "printers": 2
+    },
+    "required_destinations": [
+      {
+        "name": "Company server",
+        "lab_ip": "10.0.20.10"
+      },
+      {
+        "name": "Internet",
+        "lab_ip": "198.51.100.1"
+      }
+    ]
+  },
+  "proposed_assumptions": {
+    "growth_percent": 20,
+    "new_vlan": 40,
+    "available_block": "10.0.40.0/24",
+    "gateway_count": 1,
+    "static_printer_count": 2,
+    "other_reserved_hosts": 0
+  },
+  "lab_baseline": {
+    "existing_subnets": [
+      "10.0.10.0/24",
+      "10.0.20.0/24",
+      "10.0.30.0/24",
+      "10.0.99.0/24",
+      "10.1.10.0/24",
+      "10.0.255.0/30",
+      "203.0.113.0/30",
+      "198.51.100.1/32"
+    ],
+    "trunk": {
+      "switch_port": "SW1 Gi0/1",
+      "router_port": "R1 Gi0/0",
+      "allowed_vlans": [
+        10,
+        20,
+        30,
+        99
+      ],
+      "native_vlan": 999
+    },
+    "candidate_lab_port": {
+      "name": "SW1 Fa0/16",
+      "vlan": 999,
+      "enabled": false
+    }
+  }
+}

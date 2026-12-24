@@ -1,0 +1,240 @@
+"""Use one deterministic calculation for the screen, package and approvals."""
+
+from datetime import date
+from ipaddress import IPv4Network
+from math import ceil, sqrt
+
+from designer.planning import design, network
+from designer.render import internal_dns
+from enterprise import audit, physical, supply, switches
+from planner.vlsm import _unallocated
+
+CATALOG = {
+    "Cisco": {
+        "24": "C9200L-24P-4G",
+        "48": "C9200L-48P-4G",
+        "source": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9000/nb-06-cat9k-swit-plat-faq-cte-en.pdf#page=13",
+    },
+    "Juniper": {
+        "24": "EX3400-24P",
+        "48": "EX3400-48P",
+        "source": "https://www.juniper.net/gb/en/products/switches/ex-series/ex3400-ethernet-switch-datasheet.html",
+    },
+}
+
+
+def layout(office, count):
+    if not office.length:
+        if office.positions:
+            raise ValueError("Enter floor dimensions before placing APs.")
+        return []
+    if set(office.positions or {}) - {str(n + 1) for n in range(count)}:
+        raise ValueError("AP count changed. Clear custom placements and recalculate.")
+    points = []
+    if count:
+        columns = min(count, max(1, round(sqrt(count * office.length / office.width))))
+        rows = ceil(count / columns)
+        for k in range(count):
+            r, c = divmod(k, columns)
+            span = min(columns, count - r * columns)
+            default = [
+                round((c + 0.5) * office.length / span, 2),
+                round((r + 0.5) * office.width / rows, 2),
+            ]
+            x, y = (office.positions or {}).get(str(k + 1), default)
+            points.append(dict(ap=k + 1, x=x, y=y))
+    return points
+
+
+def wan(plan, project):
+    # Carve point-to-point VPN interfaces only after subtracting site blocks and reservations.
+    company = project.block
+    used = [*project.reserved, *(s["block"] for s in plan["sites"])]
+    links = []
+    for branch in plan["sites"][1:]:
+        for cost in [10, 100] if project.backup else [10]:
+            space = next(
+                (IPv4Network(v) for v in _unallocated(company, used) if IPv4Network(v).prefixlen <= 30),
+                None,
+            )
+            if not space:
+                raise ValueError("Reserve more company space for the inter-site /30 links.")
+            block = next(space.subnets(new_prefix=30))
+            used.append(str(block))
+            links.append(
+                dict(
+                    id=100 + len(links),
+                    hub=1,
+                    spoke=branch["index"],
+                    cidr=str(block),
+                    left=str(block[1]),
+                    right=str(block[2]),
+                    cost=cost,
+                    path="Primary" if cost == 10 else "Backup",
+                )
+            )
+    plan["free"] = _unallocated(company, used)
+    plan["links"] = links
+    if not links and project.backup:
+        plan["errors"].append("For a single site, remove the WAN backup option or add a second office.")
+    for site in plan["sites"]:
+        idx = site["index"]
+        edges = [link for link in links if idx in (link["hub"], link["spoke"])]
+        site["routing"] = ""
+        if not edges:
+            continue
+        lines = ["! Reference only. Requires pre-built protected tunnel interfaces and an underlay."]
+        for link in edges:
+            ip = link["left"] if idx == 1 else link["right"]
+            lines += [
+                f"interface Tunnel{link['id']}",
+                f" ip address {ip} 255.255.255.252",
+                f" ip ospf cost {link['cost']}",
+                " ip ospf network point-to-point",
+                " ip ospf 10 area 0",
+                " exit",
+            ]
+        lines += ["router ospf 10", " passive-interface default"]
+        for link in edges:
+            lines.append(f" no passive-interface Tunnel{link['id']}")
+        for row in site["allocations"]:
+            if not (row["isolated"] or row["infra"]):
+                lines.append(
+                    f" network {row['network_address']} {IPv4Network(row['subnet']).hostmask} area 0"
+                )
+        site["routing"] = "\n".join([*lines, " exit", "end", ""])
+        site["configs"][f"S{idx}-OSPF-reference.cfg"] = site["routing"]
+
+
+def plan_project(project):
+    sized = project.model_copy(deep=True)
+    for office in sized.sites:
+        need = ceil(office.length * office.width / office.area_per_ap)
+        if need > 100:
+            raise ValueError("Split large floor areas into zones of at most 100 APs.")
+        office.min_aps = max(office.min_aps, need)
+    # Every branch tunnel ends at the first site, so its router carries their combined traffic.
+    hub, branches = project.sites[0], sum(s.mbps for s in project.sites[1:])
+    sized.sites[0].mbps = min(1000, max(hub.mbps, branches))
+    # Never put a new gateway, DHCP lease or /30 on an existing internal DNS host.
+    parent = network(project.block)
+    reserved = [network(r) for r in project.reserved]
+    for server in project.dns:
+        host = IPv4Network(server + "/32")
+        if host.subnet_of(parent) and not any(host.subnet_of(other) for other in reserved):
+            sized.reserved.append(str(host))
+    result = design(sized)
+    result["protected"] = sized.reserved
+    result["warnings"] = [
+        "Confirm cable runs, transceivers, availability, licences and hardware syntax.",
+        "Only modeled hardware is costed. Circuits, firewall appliances, services, tax and labour are excluded.",
+        "Edge and AP profiles are generic. Generic IOS-style examples require platform review.",
+    ]
+    if project.offer and date.fromisoformat(project.offer.expires) < date.today():
+        result["errors"].append("The supplier quote expired. Refresh it before requesting approval.")
+    if not project.quote:
+        result["warnings"].append(
+            "Prices are example SGD amounts. Replace them with dated supplier quotes."
+        )
+    result["warnings"].append(
+        "Clients use DNS " + ", ".join(project.dns) + ". Confirm these servers with the customer."
+        if project.dns
+        else "No DNS server is set. Devices get an address but cannot open sites by name."
+    )
+    if branches > hub.mbps:
+        result["warnings"].append(
+            f"{hub.name} · Branches can send up to {branches:,} Mbps into a {hub.mbps:,} Mbps hub circuit"
+            f" ({branches / hub.mbps:.1f} to 1). Raise the hub speed or record the agreed ratio."
+            + (" The largest modeled router handles 1,000 Mbps." if branches > 1000 else "")
+        )
+    if project.vendor == "Juniper":
+        result["warnings"].append(
+            "Junos ELS switch drafts assume 1G uplinks ge-0/2/x. Confirm optics, model, PoE and syntax. The router remains IOS-style."
+        )
+    if len(project.sites) > 1:
+        result["warnings"].append(
+            "Obtain WAN underlay, VPN peer, certificate, NAT and firewall details before implementation."
+        )
+    if project.backup:
+        result["warnings"].append(
+            "Two paths still share one router at each site. Confirm independent providers and power."
+        )
+    if result["summary"]["aps"]:
+        result["warnings"].append(
+            "AP positions are a planning grid. Validate coverage, channels and interference on site."
+        )
+    for site, office in zip(result["sites"], sized.sites):
+        hw = site["hardware"]
+        hw["model"] = CATALOG[project.vendor][str(hw["width"])]
+        hw["bom"][1]["item"] = hw["model"] + " · single PSU"
+        supply.equip(site, project)
+        if project.vendor == "Juniper":
+            site["configs"] = {k: v for k, v in site["configs"].items() if "-SW" not in k}
+            if not switches.junos(site):
+                result["errors"].append(office.name + " · Review the Junos switch mapping.")
+        site["floor"] = layout(office, hw["aps"])
+        if hw["aps"] > 100:
+            raise ValueError("Split the office into zones of up to 100 APs.")
+        physical.build(site, office, result)
+        site["capacity"] = dict(
+            area=ceil(office.length * office.width / office.area_per_ap),
+            density=ceil(hw["wifi"] / sized.catalog.clients_per_ap),
+        )
+        site["policy"] = []
+        for row in site["allocations"]:
+            zone = "Management" if row["infra"] else "Guest" if row["isolated"] else "Staff"
+            row["zone"] = zone
+            for destination, service, action in [
+                ("Company", "Any", "Deny" if row["isolated"] else "Review application list"),
+                ("Management", "Admin", "Deny" if not row["infra"] else "Admin allowlist required"),
+                ("Internet", "Web", "Deny by default" if row["infra"] else "Request egress and NAT"),
+            ]:
+                site["policy"].append(
+                    dict(source=row["subnet"], destination=destination, service=service, action=action)
+                )
+            if row["isolated"]:
+                site["policy"] += [
+                    dict(source=row["subnet"], destination=server, service="DNS", action="Allow")
+                    for server in internal_dns(project.dns, project.block)
+                ]
+        site["architecture"] = (
+            "Single access switch" if hw["count"] == 1 else "Chained access switches"
+        ) + " and routed VLAN gateways"
+        if hw["count"] > 2:
+            result["warnings"].append(
+                office.name
+                + " · Compare a distribution pair with the proposed switch chain before approval."
+            )
+    wan(result, sized)
+    if branches > 1000:
+        result["errors"].append(
+            "Aggregate branch demand exceeds the 1 Gbps edge profile. Revisit the WAN design."
+        )
+    for site in result["sites"]:
+        hw = site["hardware"]
+        expected = sum(a["planned_devices"] for a in site["allocations"] if not a["infra"])
+        if hw["ports"] - hw["aps"] + hw["wifi"] != expected:
+            raise ValueError("Endpoint demand disagrees with access and wireless capacity.")
+        for row in site["allocations"]:
+            if not row["infra"] and row["dhcp"]["dynamic_clients"] and not project.dns:
+                result["errors"].append(
+                    site["name"] + " · Specify the DNS servers to supply through DHCP."
+                )
+                break
+    result["architecture"] = (
+        "Single office"
+        if not result["links"]
+        else ("Dual-path" if project.backup else "Single-path") + " hub and spoke"
+    )
+    result["vpn"] = (
+        "Route-based IPsec intent · IKEv2 with certificate identity · provision peers separately"
+        if result["links"]
+        else "No inter-site tunnel"
+    )
+    result["audit"] = audit.inspect(result, project)
+    for finding in result["audit"]:
+        if not finding["passed"]:
+            message = finding["scope"] + " · " + finding["name"]
+            if message not in result["errors"]:
+                result["errors"].append(message)
+    return result

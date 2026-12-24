@@ -1,0 +1,153 @@
+{
+  "name": "Meridian Freight network",
+  "customer": "Meridian Freight",
+  "brief": "Meridian Freight needs a new office network. Use 10.42.0.0/16 and allow 25% growth. Our equipment budget is SGD 15,000. Each site needs 300 Mbps. Include a backup WAN.\nAt Tampines HQ, Sales needs 25 Wi-Fi laptops, 25 IP phones and 2 printers.\nAt Tampines HQ, Guests need 30 wireless tablets.\nAt Jurong Depot, Warehouse needs 46 wireless scanners, 8 wired PCs and 4 PoE cameras.",
+  "block": "10.42.0.0/16",
+  "reserved": [],
+  "sites": [
+    {
+      "name": "Tampines HQ",
+      "block": "",
+      "growth": 25.0,
+      "mbps": 300,
+      "min_aps": 0,
+      "avoid_vlans": [],
+      "departments": [
+        {
+          "name": "Sales",
+          "items": [
+            {
+              "name": "Wi-Fi laptops",
+              "kind": "wireless",
+              "count": 25,
+              "watts": 0
+            },
+            {
+              "name": "IP phones",
+              "kind": "phone",
+              "count": 25,
+              "watts": 7
+            },
+            {
+              "name": "printers",
+              "kind": "printer",
+              "count": 2,
+              "watts": 0
+            }
+          ],
+          "vlan": null,
+          "isolated": false
+        },
+        {
+          "name": "Guests",
+          "items": [
+            {
+              "name": "wireless tablets",
+              "kind": "wireless",
+              "count": 30,
+              "watts": 0
+            }
+          ],
+          "vlan": null,
+          "isolated": true
+        }
+      ],
+      "length": 20,
+      "width": 15,
+      "area_per_ap": 100,
+      "physical": {
+        "rack_u": 18,
+        "rack_x": 2.0,
+        "rack_y": 2.0,
+        "drop": 3.0,
+        "band": "5",
+        "eirp": 17,
+        "exponent": 3.0,
+        "threshold": -67,
+        "walls": [
+          {
+            "x": 3.0,
+            "y": 0.0,
+            "end_x": 3.0,
+            "end_y": 15.0,
+            "loss": 12
+          }
+        ]
+      },
+      "positions": null
+    },
+    {
+      "name": "Jurong Depot",
+      "block": "",
+      "growth": 25.0,
+      "mbps": 300,
+      "min_aps": 0,
+      "avoid_vlans": [],
+      "departments": [
+        {
+          "name": "Warehouse",
+          "items": [
+            {
+              "name": "wireless scanners",
+              "kind": "wireless",
+              "count": 46,
+              "watts": 0
+            },
+            {
+              "name": "wired PCs",
+              "kind": "wired",
+              "count": 8,
+              "watts": 0
+            },
+            {
+              "name": "PoE cameras",
+              "kind": "powered",
+              "count": 4,
+              "watts": 15
+            }
+          ],
+          "vlan": null,
+          "isolated": false
+        }
+      ],
+      "length": 24,
+      "width": 12,
+      "area_per_ap": 100,
+      "physical": {
+        "rack_u": 18,
+        "rack_x": 3.0,
+        "rack_y": 2.0,
+        "drop": 3.0,
+        "band": "5",
+        "eirp": 17,
+        "exponent": 3.0,
+        "threshold": -67,
+        "walls": []
+      },
+      "positions": null
+    }
+  ],
+  "catalog": {
+    "router500": 680.0,
+    "router1000": 1100.0,
+    "switch24": 930.0,
+    "switch48": 1650.0,
+    "ap": 240.0,
+    "clients_per_ap": 25,
+    "ap_watts": 20,
+    "reserve": 20
+  },
+  "budget": 15000,
+  "edition": 4,
+  "series": "4G",
+  "offer": null,
+  "vendor": "Cisco",
+  "backup": true,
+  "dns": [
+    "1.1.1.1",
+    "8.8.8.8"
+  ],
+  "quote": null,
+  "quoted_on": "",
+  "acknowledged": false
+}

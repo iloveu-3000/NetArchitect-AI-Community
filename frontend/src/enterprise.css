@@ -1,0 +1,513 @@
+.ent {
+  --green: #00796e;
+  --navy: #103940;
+  --gray: #526f75;
+  min-height: 100vh;
+  background: #f2f6f6;
+  color: var(--navy);
+  padding-bottom: 36px;
+}
+.ent .ewrap {
+  width: min(1110px, 92%);
+  margin: auto;
+}
+.ent header {
+  background: #0b333a;
+  color: #fff;
+  padding: 17px 0;
+}
+.ent fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.ent .erow,
+.ent h2,
+.ent header b,
+.ent button,
+.ent .eclass small,
+.ent .etick,
+.ent .esteps div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ent .erow {
+  flex-wrap: wrap;
+}
+.ent header b {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+  margin-right: auto;
+  gap: 6px;
+}
+.ent header b svg {
+  color: #6de6cd;
+  margin-right: 4px;
+  width: 24px;
+  height: 24px;
+}
+.ent header i {
+  color: #66d9c4;
+  font-style: normal;
+}
+.ent header small {
+  font:
+    500 11px 'IBM Plex Mono',
+    monospace;
+  background: #285158;
+  border-radius: 5px;
+  padding: 4px 7px;
+  letter-spacing: 0.6px;
+  margin-left: 6px;
+}
+.ent button {
+  padding: 10px 15px;
+  font-size: 13px;
+  font-weight: 750;
+  justify-content: center;
+  gap: 7px;
+  background: white;
+  border-radius: 9px;
+  border: 1px solid #cfdddc;
+}
+.ent button:hover:not(:disabled) {
+  border-color: #008776;
+  color: #007264;
+  background: #effaf8;
+}
+.ent button:disabled {
+  opacity: 0.48;
+}
+.ent button svg,
+.ent h2 svg,
+.ent small svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+.ent header button {
+  background: #18464e;
+  color: white;
+  border-color: #37646b;
+}
+.ent nav {
+  padding: 17px 0;
+  border-bottom: 1px solid #dce7e5;
+}
+.ent nav button {
+  background: transparent;
+  border-color: transparent;
+}
+.ent nav span {
+  font-size: 12px;
+  color: #45686a;
+  margin-left: auto;
+}
+.ent .eon {
+  background: #d9efe9;
+  border-color: #c1e2dc;
+  color: #006658;
+}
+.ent .etitle {
+  margin: 32px 0 24px;
+}
+.ent .etitle span,
+.ent .eclass small {
+  font:
+    500 11px 'IBM Plex Mono',
+    monospace;
+  letter-spacing: 1.1px;
+  color: var(--green);
+}
+.ent h1 {
+  font-size: clamp(27px, 3.1vw, 38px);
+  letter-spacing: -1.5px;
+  margin: 9px 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.ent h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin-right: auto;
+}
+.ent h3 {
+  font-size: 15px;
+  margin: 15px 0 9px;
+}
+.ent p {
+  color: var(--gray);
+  line-height: 1.68;
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.ent .etitle p {
+  font-size: 15px;
+}
+.ent article,
+.ent aside,
+.ent .estats {
+  border: 1px solid #d8e3e3;
+  border-radius: 17px;
+  background: white;
+  padding: 25px;
+  box-shadow: 0 5px 14px #15363305;
+  margin-bottom: 17px;
+  min-width: 0;
+}
+.ent .estart {
+  display: grid;
+  grid-template-columns: 2.13fr 1fr;
+  gap: 20px;
+}
+.ent .eclass {
+  background: linear-gradient(145deg, #0d3b43, #075954);
+  color: white;
+  padding: 29px;
+  position: relative;
+  overflow: hidden;
+  border: 0;
+}
+.ent .eclass small {
+  color: #8debd3;
+  margin-bottom: 19px;
+}
+.ent .eclass h2 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+}
+.ent .eclass p {
+  color: #d2e9e6;
+}
+.ent .eclass summary {
+  color: #a5fbe2;
+}
+.ent .eclass details {
+  border-color: #417472;
+}
+.ent .emath {
+  border: 1px solid #4c837f;
+  border-radius: 13px;
+  padding: 15px 18px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin: 17px 0;
+  background: #ffffff0a;
+}
+.ent .emath b {
+  font:
+    500 16px 'IBM Plex Mono',
+    monospace;
+}
+.ent .emath strong {
+  font-size: 36px;
+  color: #8cf4d8;
+  grid-row: 1/3;
+  grid-column: 2;
+}
+.ent .emath span {
+  font-size: 12px;
+  color: #d5efed;
+}
+.ent textarea,
+.ent input,
+.ent select {
+  display: block;
+  width: 100%;
+  font:
+    550 14px 'Manrope Variable',
+    sans-serif;
+  border-radius: 9px;
+  border: 1px solid #c9d8d8;
+  padding: 10px 12px;
+  margin: 6px 0;
+  color: #123b42;
+  min-width: 0;
+  background: #fafcfb;
+}
+.ent textarea {
+  padding: 17px;
+  line-height: 1.85;
+  font-size: 15px;
+  resize: vertical;
+  min-height: 245px;
+  margin-top: 16px;
+}
+.ent .emuted {
+  font-size: 11px;
+  color: #60777b;
+  justify-content: space-between;
+}
+.ent .eactions {
+  margin: 21px 0 6px;
+}
+.ent .ego {
+  color: white;
+  background: #007b6c;
+  border-color: #007b6c;
+  padding: 12px 17px;
+}
+.ent .ego:hover:not(:disabled) {
+  color: white;
+  background: #006158;
+}
+.ent .elink,
+.ent a,
+.ent summary {
+  font-weight: 750;
+  color: #00766c;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ent .elink {
+  border-color: transparent;
+  padding: 6px 8px;
+}
+.ent details {
+  border-top: 1px solid #dce6e4;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.ent .esteps,
+.ent .estats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ent .esteps {
+  padding: 9px 0;
+  font-size: 13px;
+  color: var(--gray);
+}
+.ent .esteps b {
+  background: #ddebe7;
+  color: #087568;
+  font:
+    500 12px 'IBM Plex Mono',
+    monospace;
+  border-radius: 7px;
+  padding: 8px;
+}
+.ent .estats div {
+  color: var(--gray);
+  font-size: 13px;
+}
+.ent .estats b {
+  display: block;
+  font-size: 26px;
+  color: var(--navy);
+  margin-top: 4px;
+  letter-spacing: -1px;
+}
+.ent label {
+  font-size: 12px;
+  color: #426068;
+  font-weight: 730;
+  min-width: 0;
+  display: block;
+}
+.ent .etick {
+  font-size: 13px;
+  margin: 15px 0;
+  cursor: pointer;
+  display: flex;
+}
+.ent .etick input {
+  width: 17px;
+  min-width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+.ent .efields,
+.ent .eitem {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+  align-items: center;
+}
+.ent .eitem {
+  grid-template-columns: 2fr 1.4fr 1fr 1fr auto;
+  margin-top: 6px;
+}
+.ent .edep {
+  border: 1px solid #dce8e6;
+  background: #f6faf9;
+  padding: 16px;
+  margin: 17px 0;
+  border-radius: 12px;
+}
+.ent .edep .erow label:first-child {
+  flex: 1;
+  min-width: 155px;
+}
+.ent .edep .erow label:nth-child(2) {
+  max-width: 90px;
+}
+.ent .eremove {
+  padding: 8px;
+  color: #a94b3e;
+}
+.ent .enav {
+  margin: 12px 0;
+}
+.ent .etable,
+.ent .emap {
+  overflow: auto;
+  margin: 16px 0;
+  border: 1px solid #d9e3e3;
+  border-radius: 12px;
+}
+.ent .emap,
+.ent .efloor {
+  background: radial-gradient(#bdd7d3 1px, transparent 1px) 0 0/18px 18px #f4faf9;
+  max-height: 540px;
+}
+.ent .emap svg {
+  display: block;
+  margin: auto;
+  user-select: none;
+}
+.ent td,
+.ent th {
+  padding: 12px;
+  font-size: 13px;
+}
+.ent th {
+  background: #f4f8f8;
+  color: #496668;
+}
+.ent .efloor {
+  position: relative;
+  max-width: 95%;
+  margin: 25px auto;
+  border: 2px solid #679a95;
+  cursor: crosshair;
+}
+.ent .efloor span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: white;
+  background: var(--green);
+  box-shadow: 0 0 0 10px #0b947c1f;
+  pointer-events: none;
+}
+.ent .enote {
+  background: #edf8f2;
+  border-color: #c3e2d4;
+}
+.ent .enote h3 {
+  margin-top: 0;
+}
+.ent .esource,
+.ent pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ent pre {
+  background: #12373b;
+  color: #d5ffed;
+  max-height: 480px;
+  overflow: auto;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.ent .eerror {
+  padding: 15px;
+  border-radius: 9px;
+  background: #fff4eb;
+  color: #934123;
+  border: 1px solid #eabca4;
+}
+.ent div.eerror {
+  margin-bottom: 18px;
+}
+.ent .eerror ul {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+.ent .eoverlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0a292f80;
+  z-index: 20;
+}
+.ent .eoverlay article {
+  width: min(92%, 500px);
+  max-height: 90vh;
+  overflow: auto;
+}
+.ent .elist {
+  width: 100%;
+  justify-content: start;
+  margin-top: 8px;
+}
+.ent footer {
+  margin-top: 30px;
+}
+@media (max-width: 860px) {
+  .ent .estart {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .ent nav span {
+    display: none;
+  }
+  .ent .erow {
+    gap: 6px;
+  }
+  .ent .eitem {
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid #dce8e6;
+    padding-bottom: 12px;
+  }
+  .ent .eitem span {
+    display: none;
+  }
+  .ent nav button {
+    flex: 1 1 40%;
+  }
+  .ent header b {
+    width: 100%;
+  }
+  .ent h2 {
+    font-size: 16px;
+  }
+  .ent article,
+  .ent aside {
+    padding: 17px;
+  }
+  .ent .esteps div {
+    width: 100%;
+  }
+  .ent .ebrief {
+    min-height: 305px;
+    font-size: 14px;
+  }
+  .ent .enav button {
+    flex: 1;
+  }
+  .ent .etitle {
+    margin: 20px 0;
+  }
+  .ent .edep {
+    padding: 12px;
+  }
+  .ent button {
+    font-size: 12px;
+    padding: 10px;
+  }
+}

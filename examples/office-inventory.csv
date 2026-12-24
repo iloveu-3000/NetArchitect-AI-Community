@@ -1,0 +1,8 @@
+site,department,device,kind,count,watts,vlan,isolated,growth_percent,wan_mbps
+Tampines HQ,Sales,Laptops,wireless,25,0,120,no,25,300
+Tampines HQ,Sales,IP phones,phone,25,7,120,no,25,300
+Tampines HQ,Sales,Printers,printer,2,0,120,no,25,300
+Tampines HQ,Guests,Guest devices,wireless,30,0,110,yes,25,300
+Jurong Depot,Warehouse,Scanners,wireless,46,0,110,no,25,300
+Jurong Depot,Warehouse,PCs,wired,8,0,110,no,25,300
+Jurong Depot,Warehouse,Cameras,powered,4,15,110,no,25,300

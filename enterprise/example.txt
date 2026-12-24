@@ -1,0 +1,4 @@
+Meridian Freight needs a new office network. Use 10.42.0.0/16 and allow 25% growth. Our equipment budget is SGD 15,000. Each site needs 300 Mbps. Include a backup WAN. Use DNS servers 1.1.1.1 and 8.8.8.8.
+At Tampines HQ, Sales needs 25 Wi-Fi laptops, 25 IP phones and 2 printers.
+At Tampines HQ, Guests need 30 wireless tablets.
+At Jurong Depot, Warehouse needs 46 wireless scanners, 8 wired PCs and 4 PoE cameras.

@@ -1,0 +1,61 @@
+{
+  "project": "NetArchitect AI training office",
+  "revision": 3,
+  "site": "Head office",
+  "proposed_assumptions": {
+    "available_block": "10.0.40.0/24",
+    "growth_percent": 20,
+    "gateway_count": 1,
+    "vlan_candidates": [20, 40, 50, 60, 70, 80]
+  },
+  "departments": [
+    {
+      "department": "IT",
+      "devices": {"laptops": 8, "phones": 2}
+    },
+    {
+      "department": "Finance",
+      "devices": {"laptops": 22, "phones": 22, "printers": 1},
+      "static_printer_count": 1
+    },
+    {
+      "department": "Sales",
+      "new_vlan": 40,
+      "devices": {"laptops": 25, "phones": 25, "printers": 2},
+      "static_printer_count": 2,
+      "required_destinations": [
+        {"name": "Company server", "lab_ip": "10.0.20.10"},
+        {"name": "Internet", "lab_ip": "198.51.100.1"}
+      ]
+    },
+    {
+      "department": "HR",
+      "devices": {"laptops": 10, "phones": 9, "printers": 1},
+      "static_printer_count": 1
+    }
+  ],
+  "lab_baseline": {
+    "existing_subnets": [
+      "10.0.10.0/24",
+      "10.0.20.0/24",
+      "10.0.30.0/24",
+      "10.0.99.0/24",
+      "10.1.10.0/24",
+      "10.0.255.0/30",
+      "203.0.113.0/30",
+      "198.51.100.1/32"
+    ],
+    "existing_vlans": [1, 10, 20, 30, 99, 999],
+    "trunk": {
+      "switch_port": "SW1 Gi0/1",
+      "router_port": "R1 Gi0/0",
+      "allowed_vlans": [10, 20, 30, 99],
+      "native_vlan": 999
+    },
+    "candidate_lab_port": {
+      "name": "SW1 Fa0/16",
+      "vlan": 999,
+      "enabled": false
+    }
+  }
+}

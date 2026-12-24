@@ -1,0 +1,118 @@
+# NetArchitect AI Community
+
+[![Checks](https://github.com/iloveu-3000/NetArchitect-AI-Community/actions/workflows/checks.yml/badge.svg)](https://github.com/iloveu-3000/NetArchitect-AI-Community/actions/workflows/checks.yml) · [MIT license](LICENSE) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+**Turn an office inventory into a checked IPv4 plan, equipment estimate and customer proposal.** Run locally from a browser or terminal. The calculations work without an AI account, cloud connection or access to network devices.
+
+![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
+
+## Start in Docker
+
+Install Docker with Compose v2. From a terminal run
+
+```sh
+git clone https://github.com/iloveu-3000/NetArchitect-AI-Community.git
+cd NetArchitect-AI-Community
+docker compose up -d --build --wait
+```
+
+Open [http://127.0.0.1:8060](http://127.0.0.1:8060/). The first build downloads dependencies. The app binds to your own computer. Stop it with `docker compose down`. Keep the named volume if you have saved projects.
+
+### Try a complete office handover
+
+1. On **Brief**, choose **Load example → Read brief locally**. Alternatively, import the [example inventory CSV](examples/office-inventory.csv). With the CSV, enter Meridian Freight, Singapore offices, the private block `10.42.0.0/16` and the fictional DNS server `10.42.255.53`.
+2. Under **Requirements**, check devices and watts per powered device. The first site is the hub. Enter occupied CIDRs, unavailable VLANs, actual DNS servers and WAN speeds. Confirm the assumptions and click **Calculate design**.
+3. Open **Design → Addressing**. Sales has 25 laptops, 25 phones and two printers. At 25% growth those groups need 32 + 32 + 3 = 67 endpoint addresses. With a gateway the LAN needs 68 usable addresses, which fits a /25. Growth rounds up independently for each device group.
+4. Check that the full example forecasts **178 endpoints from 140 today**, two switches and six APs. Under **Checks**, review subnet separation, DHCP capacity, VLANs, equipment arithmetic and port power. An automatic pass only checks the calculated design.
+5. Under **Equipment**, compare the selected switch with the other port size. For real prices, return to **Requirements → Supplier quote**, download the template and fill in a current supplier offer. Recalculate after any change.
+6. Under **Review & export**, keep the full engineering ZIP private. Extract the separate customer ZIP, review the HTML and print to PDF if needed. Sample prices stay out of the customer document.
+
+![Brief input, CSV import and saved project entry points](docs/start.png)
+
+## Bring your own inventory
+
+Use UTF-8 CSV with the exact header from the template. Keep one row per device group and one consistent spelling per site and department.
+
+| Column | What to enter |
+|---|---|
+| site, department, device | Distinct names such as West Office, Finance and Desk phones |
+| kind | `wired`, `wireless`, `phone`, `printer` or `powered` |
+| count | Current devices in this group, excluding growth and gateways |
+| watts | Per-device draw from 1 to 30 for phone or powered. Use 0 for other kinds |
+| vlan | Optional explicit VLAN ID. Repeat it across all rows in that department or leave all blank |
+| isolated | `yes` for a proposed outbound company-space block, otherwise `no` |
+| growth_percent, wan_mbps | Numeric percentage and Mbps, identical on all rows for a site |
+
+The first row sets the hub. Keep existing allocations in the occupied CIDR field. Internal DNS hosts inside the company block are protected automatically. Use **Open a saved design** with `project.json` from the engineering archive to edit an independent copy.
+
+## What the engineer receives
+
+| Output | Use |
+|---|---|
+| `design-checks.csv` | Review passed checks, blockers and assumptions |
+| `addresses.csv`, `reservations.csv` | Compare VLANs, subnet boundaries, gateways, printer reservations and DHCP capacity |
+| `ports.csv`, `rack.csv`, `cables.csv` | Review switch allocation, growth reservations, rack occupancy and unmapped runs |
+| `hardware.csv`, `BOM.md` | Review equipment quantities and SGD cost assumptions |
+| `floor.csv`, `rf-samples.csv` | Inspect AP placement and estimated signal at sample points |
+| `HLD.md`, `LLD.md`, `MOP.md`, `UAT.csv` | Review architecture, implementation details, change steps and acceptance tests |
+| `drafts/`, `labs/` | Review Cisco IOS-style and Junos ELS drafts, GNS3 VLAN exercises and Cisco Modeling Labs reference files |
+| `project.json`, `evidence.json` | Preserve private inputs, calculated results and review history |
+
+### Limits to consider before you quote
+
+- Plan up to 12 sites with one private IPv4 block, one hub and one rectangular floor per site. This version assumes one gateway per LAN, dedicated phone ports and a maximum of eight access switches per wiring zone. Dual paths still share one router.
+- The switch catalogue uses selected [Cisco Catalyst 9200L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html) and [Juniper EX3400](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-power-system.html) power ratings. Check the supply, uplinks and exact part numbers. AP and router sizing uses generic capacity profiles. A supplier CSV provides prices, without live vendor or stock verification.
+- To try floor planning, import [this fictional project](examples/meridian-studio.json). Use **Design → Wi-Fi** to overlay a cropped image, trace walls and move APs. The floor image stays in the current view. The design retains coordinates. Predicted coverage uses log-distance loss plus traced wall attenuation. Measure interference, coverage and cable routes on site.
+- WAN links and policies express design intent. Verify optics, STP, routing, firewall rules, DNS, NAT and availability separately. Test drafts in an authorized lab. This app cannot push changes to devices. CML requires compatible licensed images. No vendor software is bundled.
+
+## Command line
+
+Use Python 3.12–3.14. Create and activate a virtual environment, then install the requirements. Use the activation line for your shell.
+
+```sh
+python -m venv .venv
+# Linux or macOS
+source .venv/bin/activate
+# PowerShell instead
+# .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m enterprise.cli examples/meridian-studio.json
+```
+
+Review the results. Use a fresh output directory for each export.
+
+```sh
+python -m enterprise.cli examples/office-inventory.csv --company "Meridian Freight" --name "Singapore offices" --block 10.42.0.0/16 --dns 10.42.255.53 --reserve 10.42.150.0/24 --reviewed --out out/office-r1
+```
+
+The CLI prints a JSON summary and exits with code 2 on invalid input or blocking findings. A successful reviewed export writes `engineering.zip`, `proposal.zip` and `plan.json`. The CLI never overwrites an existing output directory. Keep customer files outside the checkout.
+
+## Optional local review accounts
+
+The default installation allows unsigned calculation and export. Saving revisions and recording approvals require local accounts. For a shared trusted workstation, set `NA_TEAM=1` in a local `.env` file before starting Compose. Create each account through its private prompt.
+
+```sh
+docker compose exec planner python -m enterprise.accounts engineer planner1
+docker compose exec planner python -m enterprise.accounts reviewer reviewer1
+```
+
+Sign in as the engineer, save the project and submit it. A reviewer can compare revisions, comment, return or approve a design. Approval records a design decision. It does not authorize installation. All accounts on one installation share a project library. Read the [security and backup guidance](SECURITY.md).
+
+## Optional AI and privacy
+
+The local English reader recognizes explicit device counts and common brief patterns. Check any omitted or ambiguous requirements. The offline assistant ranks calculated findings. The optional Gemini integration can extract a brief or rank findings. It is **off by default** and the supplied Compose service passes no API keys. For an intentional native installation set `NA_ENABLE_GEMINI=1` and `GEMINI_API_KEY` in the server environment, then sign in as an engineer. Each request requires confirmation, may incur charges and sends the brief or question with computed summaries. Never submit protected customer information without authorization. Provider availability is unverified for this release.
+
+## Build and contribute
+
+Use Node.js 24 with npm for a native web build. With the Python environment active, run
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+npm --prefix frontend ci --ignore-scripts
+npm --prefix frontend test
+npm --prefix frontend run build
+python -m enterprise.server
+```
+
+Bug reports with a small, fictional failing inventory and expected calculations are especially welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). This community project is independent of the hardware vendors named in the catalogue.

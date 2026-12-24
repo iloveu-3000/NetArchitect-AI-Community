@@ -1,0 +1,179 @@
+.ent .studio {
+  min-width: 0;
+}
+.ent .smetric,
+.ent .slegend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ent .smetric {
+  background: #103940;
+  border-radius: 13px;
+  color: #effffb;
+  padding: 16px 20px;
+  margin: 16px 0;
+}
+.ent .smetric svg,
+.ent .smetric strong {
+  color: #8cf0d6;
+}
+.ent .smetric strong {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+}
+.ent .smetric span {
+  font-size: 13px;
+  margin-left: auto;
+}
+.ent .smap {
+  position: relative;
+  cursor: crosshair;
+  margin: 26px auto;
+  border: 1px solid #557774;
+  min-height: 100px;
+  max-height: 590px;
+  background: #edf3f2;
+}
+.ent .smap svg,
+.ent .smap img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ent .smap rect {
+  shape-rendering: crispEdges;
+}
+.ent .smap b {
+  display: grid;
+  place-items: center;
+  color: white;
+  pointer-events: none;
+  position: absolute;
+  border-radius: 50%;
+  font:
+    600 12px 'IBM Plex Mono',
+    monospace;
+  transform: translate(-50%, -50%);
+  background: #123940;
+  width: 25px;
+  height: 25px;
+  border: 2px solid white;
+  box-shadow: 0 2px 7px #08282840;
+}
+.ent .smap b.srack {
+  background: #754283;
+  border-radius: 4px;
+}
+.ent .smap b.picked {
+  background: #0066a6;
+  box-shadow: 0 0 0 5px #0c589949;
+}
+.ent .slegend {
+  justify-content: center;
+  color: #415f63;
+  font-size: 12px;
+}
+.ent .slegend span:before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #169988;
+  margin-right: 6px;
+}
+.ent .slegend span:nth-child(2):before {
+  background: #ecad44;
+}
+.ent .slegend span:nth-child(3):before {
+  background: #de5848;
+}
+.ent .srackgrid {
+  display: grid;
+  grid-template-columns: minmax(245px, 30%) minmax(0, 1fr);
+  gap: 24px;
+}
+.ent .srackgrid .etable {
+  max-height: 440px;
+}
+.ent .srail {
+  padding: 8px 12px;
+  background: #103940;
+  border-radius: 10px;
+  list-style: none;
+  align-self: start;
+  max-height: 600px;
+  overflow: auto;
+}
+.ent .srail li {
+  padding: 5px 10px;
+  background: #1e464f;
+  color: #bccece;
+  font-size: 12px;
+  margin: 3px 0;
+  border-radius: 3px;
+}
+.ent .srail li.installed {
+  color: #103940;
+  background: #a7ecdc;
+}
+.ent .srail li.over {
+  color: #631d0c;
+  background: #ffc398;
+}
+.ent .srail b {
+  display: inline-block;
+  width: 34px;
+  font:
+    500 12px 'IBM Plex Mono',
+    monospace;
+}
+.ent .scards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+.ent .scards section {
+  border-radius: 12px;
+  padding: 16px;
+  background: #f2f7f7;
+}
+.ent .scards section:first-child {
+  background: #e5f7ef;
+}
+.ent .scards strong {
+  color: #086754;
+  text-transform: capitalize;
+}
+.ent .scards span {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ent label,
+.ent input,
+.ent select {
+  min-width: 0;
+  max-width: 100%;
+}
+.ent .erow input[aria-label='Revision comment'] {
+  flex: 1 1 240px;
+}
+.ent .smap img {
+  object-fit: fill;
+}
+@media (max-width: 760px) {
+  .ent .srackgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ent .smetric span {
+    margin-left: 0;
+  }
+  .ent .smap b {
+    width: 19px;
+    height: 19px;
+    font-size: 10px;
+  }
+}

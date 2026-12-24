@@ -1,0 +1,122 @@
+/* Page and form */
+:root {
+  font-family: 'Manrope Variable', sans-serif;
+  --ink: #15233c;
+  --soft: #5c6b83;
+  --blue: #3159e5;
+  --line: #dfe5ee;
+  color: var(--ink);
+  background: #f5f7fb;
+  font-size: 14px;
+  font-weight: 550;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+pre {
+  margin: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+button:disabled {
+  cursor: default;
+}
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.ent .intake-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 22px 0;
+}
+.ent .intake-actions a,
+.ent .intake-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #075e56;
+}
+.ent .intake-actions label.upload {
+  border-radius: 9px;
+  background: #103940;
+  color: white;
+  position: relative;
+  padding: 12px 16px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.ent .upload input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+  width: 100%;
+}
+.ent .upload:focus-within {
+  outline: 3px solid #46b8a8;
+  outline-offset: 3px;
+}
+.ent .intake-note {
+  font-size: 12px;
+  margin-top: 22px;
+}
+.ent .eclass label input {
+  max-width: 100%;
+}
+.ent .etable td {
+  overflow-wrap: anywhere;
+}
+.ent .etitle h1 {
+  line-height: 1.15;
+}
+
+.ent .eclass .intake-actions a {
+  color: #baf6e9;
+}
+.ent .eclass .intake-actions label.upload {
+  color: #103940;
+  background: #a0f1d6;
+}
+.ent .eclass details input {
+  color: #103940;
+}
+.ent .eclass label {
+  color: #e1f8f5;
+}
+.ent .eclass .intake-note {
+  color: #bce4df;
+}

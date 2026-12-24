@@ -1,0 +1,23 @@
+services:
+  planner:
+    build: .
+    ports:
+      - "127.0.0.1:8060:8060"
+    environment:
+      NA_TEAM: "${NA_TEAM:-0}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 100
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - records:/app/data
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8060/health',timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+volumes:
+  records:
