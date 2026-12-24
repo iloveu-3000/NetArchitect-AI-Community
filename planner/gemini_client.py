@@ -2,11 +2,19 @@
 
 import json
 import os
+import re
+import ssl
 from http.client import HTTPException, HTTPSConnection
 
 HOST = "generativelanguage.googleapis.com"
 MODEL = "gemini-3.1-flash-lite"
-PATH = f"/v1beta/models/{MODEL}:generateContent"
+
+
+def model_id():
+    name = os.getenv("NA_GEMINI_MODEL", MODEL).strip()
+    if not re.fullmatch(r"gemini-[a-z0-9][a-z0-9.-]{1,70}", name):
+        raise ProviderError("Use a valid Gemini model ID in NA_GEMINI_MODEL.")
+    return name
 
 
 class ProviderError(Exception):
@@ -60,10 +68,11 @@ def send_structured_request(body, model):
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise ProviderError("GEMINI_API_KEY is missing. Run the offline example first.")
-    connection = HTTPSConnection(HOST, timeout=30)
+    path = f"/v1beta/models/{model_id()}:generateContent"
+    connection = HTTPSConnection(HOST, timeout=45)
     try:
         headers = {"Content-Type": "application/json", "x-goog-api-key": key}
-        connection.request("POST", PATH, body=json.dumps(body).encode(), headers=headers)
+        connection.request("POST", path, body=json.dumps(body).encode(), headers=headers)
         response = connection.getresponse()
         if response.status != 200:
             hint = {
@@ -72,9 +81,24 @@ def send_structured_request(body, model):
                 403: "Check key restrictions and access to this model.",
                 404: "Verify the model name and API version.",
                 429: "Check the project's quota and rate limits.",
+                503: "The service is temporarily overloaded. Use the local option or retry later.",
+                504: "The provider timed out. Try the local option.",
             }.get(response.status, "Check the provider status and configuration.")
             raise ProviderError(f"Gemini HTTP {response.status}. {hint}")
-        return parse_reply(json.loads(response.read()), model)
+        raw = response.read(262145)
+        if len(raw) > 262144:
+            raise ProviderError("The Gemini response exceeded the size limit.")
+        return parse_reply(json.loads(raw), model)
+    except TimeoutError:
+        raise ProviderError(
+            "Gemini timed out. No retry was made. The local option remains available."
+        ) from None
+    except ssl.SSLError:
+        raise ProviderError(
+            "Could not establish a trusted TLS connection to Gemini. Check system certificates."
+        ) from None
+    except RecursionError:
+        raise ProviderError("Gemini returned an invalid response.") from None
     except (OSError, HTTPException, ValueError, UnicodeError):
         raise ProviderError("No usable HTTPS response. Check connectivity. No retry was made.") from None
     finally:

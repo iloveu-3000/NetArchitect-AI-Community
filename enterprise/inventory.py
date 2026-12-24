@@ -19,6 +19,7 @@ SAMPLES = {
 class Snapshot(Form):
     project: Project
     site: int = Field(ge=1, le=12)
+    role: Literal["gateway", "R1", "R2"] = "gateway"
     os: Literal["ios", "junos"]
     text: str = Field(min_length=1, max_length=30000)
 
@@ -54,11 +55,14 @@ def parse(platform, text):
     return interfaces
 
 
-def compare(site, platform, text):
+def compare(site, platform, text, role="gateway"):
+    if role != "gateway" and not site.get("paired"):
+        raise ValueError("Select a gateway pair to compare individual interfaces.")
     interfaces = parse(platform, text)
     result = []
     for row in site["allocations"]:
-        matches = [i for i in interfaces if i["ip"] == row["first_usable"]]
+        expected = row["first_usable"] if role == "gateway" else row["edges"][int(role[1]) - 1]
+        matches = [i for i in interfaces if i["ip"] == expected]
         verdict = (
             "Missing"
             if not matches
@@ -73,7 +77,7 @@ def compare(site, platform, text):
         result.append(
             dict(
                 department=row["department"],
-                expected=row["first_usable"],
+                expected=expected,
                 interface=", ".join(i["interface"] for i in matches),
                 verdict=verdict,
             )

@@ -228,7 +228,7 @@ function Intro({ cfg, text, setText, run, empty, canLive, busy, loadCsv, importF
     </>
   )
 }
-function Inputs({ doc, edit, info, cfg, calculate, busy, task }) {
+function Inputs({ doc, edit, info, cfg, calculate, busy, task, user }) {
   const field = (obj, key, label, num = false, placeholder = '') => (
     <Input
       label={label}
@@ -303,9 +303,38 @@ function Inputs({ doc, edit, info, cfg, calculate, busy, task }) {
             value={(doc.dns || []).join(' ')}
             set={(v) => edit(() => (doc.dns = v.split(/[,\s]/)))}
           />
-          <Tick on={doc.backup} set={(v) => edit(() => (doc.backup = v))}>
-            Plan a second WAN path for each branch
+          <Input
+            label="External DHCP pair · optional"
+            placeholder="10.42.255.10 10.42.255.11"
+            value={(doc.dhcp_servers || []).join(' ')}
+            set={(v) => edit(() => (doc.dhcp_servers = v.split(/[,\s]/)))}
+          />
+          <Input
+            label="IPv6 parent · optional /32 to /56"
+            placeholder="fd42:ace:5100::/48"
+            value={doc.ipv6 || ''}
+            set={(v) => edit(() => (doc.ipv6 = v.trim()))}
+          />
+          <Input
+            label="Occupied IPv6 prefixes"
+            value={(doc.reserved6 || []).join(' ')}
+            set={(v) => edit(() => (doc.reserved6 = v.split(/[,\s]/)))}
+          />
+        </div>
+        <div className="efields">
+          <Tick on={doc.edge_pair} set={(v) => edit(() => (doc.edge_pair = v))}>
+            Pair edge routers at every site
           </Tick>
+          {!doc.edge_pair ? (
+            <Tick on={doc.backup} set={(v) => edit(() => (doc.backup = v))}>
+              Plan a second WAN path for each branch
+            </Tick>
+          ) : (
+            <p>
+              Two routers per site, one virtual gateway per VLAN and separate WAN paths for branches.{' '}
+              {doc.dhcp_servers?.filter(Boolean).length ? 'Both routers relay DHCP.' : 'DHCP remains on R1.'}
+            </p>
+          )}
         </div>
       </article>
       <article>
@@ -426,7 +455,7 @@ function Inputs({ doc, edit, info, cfg, calculate, busy, task }) {
       </article>
       <article>
         <h2>Equipment and pricing</h2>
-        <Supply {...{ doc, cfg, edit, task, request }} />
+        <Supply {...{ doc, cfg, edit, task, request, user }} />
       </article>
       <article className="erow">
         <Tick on={doc.acknowledged} set={(v) => edit(() => (doc.acknowledged = v), true)}>
@@ -545,7 +574,102 @@ function Diagram({ plan, selected, choose }) {
     </>
   )
 }
+function FieldReview({ doc }) {
+  const [report, show] = useState(null),
+    [error, warn] = useState(''),
+    [pending, wait] = useState(false)
+  const download = (data, name) => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+  }
+  async function check(file) {
+    wait(true)
+    warn('')
+    show(null)
+    try {
+      if (file && (!file.size || file.size > 300000)) throw Error('Use a completed JSON file up to 300 KB.')
+      const value = await request('/field', { project: doc, text: file ? await file.text() : '' })
+      if (file) show(value)
+      else download(value, 'field-evidence.json')
+    } catch (e) {
+      warn(e.message)
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <>
+      <h3>Field review · all sites</h3>
+      <p>
+        Download the checklist for this calculation. Record switch models, firmware, ports, total PoE budgets,
+        test outcomes and customer feedback in the file. Use sanitized references. The local planner checks
+        the file without saving it or sending it to an AI service.
+      </p>
+      <details>
+        <summary>How to record wireless readings</summary>
+        <p>
+          In readings, add one entry per location. Measure the strongest planned AP on the selected band. Use
+          metres from the top left of the floor, increasing to the right and down. Include at least three
+          distinct locations per wireless site.
+        </p>
+        <pre>{JSON.stringify([{ site: 1, x: 4, y: 6, strongest_dbm: -61 }], null, 2)}</pre>
+      </details>
+      <div className="erow">
+        <button disabled={pending} onClick={() => check()}>
+          Download field checklist
+        </button>
+        <label>
+          Check completed JSON
+          <input
+            type="file"
+            disabled={pending}
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files[0]
+              if (f) check(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+      {error && (
+        <p role="alert" className="eerror">
+          {error}
+        </p>
+      )}
+      {report && (
+        <>
+          <h3>{report.status}</h3>
+          <p>
+            Customer response · {report.customer}. This is a consistency check. The engineer must verify the
+            observations and approve changes separately.
+          </p>
+          {report.issues.map((s, i) => (
+            <p key={i}>{s}</p>
+          ))}
+          {!!report.wireless.length && (
+            <Grid
+              cols={['Site', 'Samples', 'Below goal', 'Mean error magnitude', 'Measured − predicted']}
+              rows={report.wireless.map((w) => [
+                w.site,
+                w.samples,
+                w.below_target,
+                w.mean_absolute_error_db + ' dB',
+                w.measured_minus_predicted_db + ' dB',
+              ])}
+            />
+          )}
+          <button onClick={() => download(report, 'field-report.json')}>Save field report</button>
+        </>
+      )}
+    </>
+  )
+}
 function Inspect({ doc, which, samples }) {
+  const [role, choose] = useState(doc.edge_pair ? 'R1' : 'gateway')
   const [os, platform] = useState('ios'),
     [text, update] = useState(''),
     [rows, result] = useState([]),
@@ -572,6 +696,21 @@ function Inspect({ doc, which, samples }) {
           <option value="junos">Junos · show interfaces terse</option>
         </select>
       </label>
+      {doc.edge_pair && (
+        <label>
+          Edge interface to compare
+          <select
+            value={role}
+            onChange={(e) => {
+              choose(e.target.value)
+              result([])
+            }}
+          >
+            <option>R1</option>
+            <option>R2</option>
+          </select>
+        </label>
+      )}
       <textarea
         aria-label="Interface summary"
         value={text}
@@ -597,7 +736,7 @@ function Inspect({ doc, which, samples }) {
           onClick={async () => {
             try {
               warn('')
-              result(await request('/compare', { project: doc, site: which + 1, os, text }))
+              result(await request('/compare', { project: doc, site: which + 1, os, text, role }))
             } catch (e) {
               warn(e.message)
             }
@@ -745,12 +884,14 @@ function Design({ doc, plan, place, busy, cfg, user }) {
             'Rack & cables',
             'Drafts',
             'Device check',
+            'Field review',
           ].map((t) => (
             <button key={t} className={tab === t ? 'eon' : ''} onClick={() => tabTo(t)}>
               {t}
             </button>
           ))}
         </div>
+        {tab === 'Field review' && <FieldReview doc={doc} />}
         {tab === 'Device check' && <Inspect key={which} doc={doc} which={which} samples={cfg.samples} />}
         {tab === 'Checks' && (
           <>
@@ -786,12 +927,46 @@ function Design({ doc, plan, place, busy, cfg, user }) {
                 a.spare_addresses,
               ])}
             />
+            {!!site.relays?.length && (
+              <p>
+                Relay to {site.relays.join(' and ')}. Configure the listed scopes and DNS on the external
+                servers and verify return routes for all VLANs.
+              </p>
+            )}
+            {site.paired && (
+              <>
+                <h3>IPv4 gateway failover</h3>
+                <p>
+                  {site.relays?.length ? 'Both routers relay DHCP.' : 'R1 serves leases.'} R1 has priority
+                  110. R2 has priority 100. Both use HSRPv2. Test upstream loss and new leases during
+                  failover.
+                </p>
+                <Grid
+                  cols={['VLAN', 'Virtual IP', 'R1', 'R2']}
+                  rows={site.allocations.map((a) => [a.vlan, a.first_usable, ...a.edges])}
+                />
+              </>
+            )}
+            {site.ipv6 && (
+              <>
+                <h3>IPv6 allocation · {site.ipv6}</h3>
+                <Grid
+                  cols={['VLAN', 'Prefix', 'R1', 'R2', 'Use']}
+                  rows={site.allocations.map((a) => [a.vlan, a.v6.prefix, a.v6.r1, a.v6.r2 || '—', a.v6.use])}
+                />
+                <p>
+                  Address reservations only. Check IPv6 routing, DNS, router advertisements and firewall
+                  policy before activation.
+                </p>
+              </>
+            )}
             {site.allocations
               .filter((a) => !a.infra)
               .map((a) => (
                 <p key={a.vlan}>
-                  <b>{a.department}</b> · {a.current_devices} today + {a.extra_devices} for growth + 1 gateway
-                  = {a.required_ips} addresses. A /{a.prefix} has {a.usable_addresses} usable.
+                  <b>{a.department}</b> · {a.current_devices} today + {a.extra_devices} for growth +{' '}
+                  {a.gateway_count} gateway IPs = {a.required_ips} addresses. A /{a.prefix} has{' '}
+                  {a.usable_addresses} usable.
                 </p>
               ))}
           </>
@@ -799,7 +974,7 @@ function Design({ doc, plan, place, busy, cfg, user }) {
         {tab === 'Equipment' && (
           <>
             <h3>
-              {hw.model} · {hw.ports} of {hw.provisioned} access ports reserved
+              {hw.model} · {hw.uplink} · {hw.ports} of {hw.provisioned} access ports reserved
             </h3>
             <Grid
               cols={['Profile', 'Units', 'Unit price', 'Subtotal']}
@@ -837,6 +1012,20 @@ function Design({ doc, plan, place, busy, cfg, user }) {
         {tab === 'WAN & policy' && (
           <>
             <p>{plan.vpn}</p>
+            {site.transit && (
+              <p>
+                R1 and R2 routed crosslink · {site.transit} on Gi0/1. The primary tunnel uses R1 and the
+                backup uses R2.
+              </p>
+            )}
+            {plan.wan6 && (
+              <Grid
+                cols={['IPv6 tunnel', 'Path', 'Prefix', 'Hub', 'Branch']}
+                rows={plan.links
+                  .filter((l) => !which || l.spoke === which + 1)
+                  .map((l) => [l.id, l.path, l.v6.prefix, l.v6.r1, l.v6.r2])}
+              />
+            )}
             {!!plan.links.length && (
               <Grid
                 cols={['Path', 'Branch', 'Tunnel', 'Hub', 'Peer', 'OSPF cost']}
@@ -1191,6 +1380,8 @@ export default function Enterprise() {
         sites,
         edition: 4,
         reserved: (doc.reserved || []).filter(Boolean),
+        reserved6: (doc.reserved6 || []).filter(Boolean),
+        dhcp_servers: (doc.dhcp_servers || []).filter(Boolean),
         dns: (doc.dns || []).filter(Boolean),
       }
       const result = await request('/preview', draft)
@@ -1417,7 +1608,7 @@ export default function Enterprise() {
                 />
               </>
             )}
-            {step === 1 && <Inputs {...{ doc, edit, info, cfg, calculate, busy, task }} />}
+            {step === 1 && <Inputs {...{ doc, edit, info, cfg, calculate, busy, task, user }} />}
             {step === 2 && (
               <>
                 <Design {...{ doc, plan, place, busy, cfg, user }} />

@@ -49,7 +49,7 @@ def advise(project, sites, summary):
         "Compare both switch sizes and request a supplier quotation before committing.",
         "capacity": f"{site['name']} / {tight['department']} has {tight['spare_addresses']} usable IPs left after growth. "
         "Try a higher forecast in a new revision and compare subnet boundaries.",
-        "continuity": f"The {len(sites)} site design assumes one edge router per site. "
+        "continuity": f"The {len(sites)} site design assumes {sites[0]['hardware']['bom'][0]['qty']} edge router(s) per site. "
         "Plan a second path, redundant power and failure testing before promising uptime.",
         "wireless": f"{wifi['name']} has {wifi['hardware']['wifi']} forecast wireless clients and "
         f"{wifi['hardware']['aps']} planned APs. Check floor plans, walls and roaming with a site survey.",

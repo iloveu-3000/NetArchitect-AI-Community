@@ -11,17 +11,32 @@ const defaults = {
   eirp: 17,
   exponent: 3,
   threshold: -67,
+  channels: [],
+  noise: -92,
+  min_sinr: 20,
   walls: [],
 }
 const codeOf = (doc) => doc.series || (doc.vendor === 'Juniper' ? 'EX3400' : '4G')
 
-export function Supply({ doc, cfg, edit, request, task }) {
+export function Supply({ doc, cfg, edit, request, task, user }) {
   const code = codeOf(doc),
     profile = cfg.profiles[code]
   const [message, set] = useState('')
+  const [offerPreview, preview] = useState(null)
+  function applyOffer({ offer, prices }) {
+    edit(() => {
+      doc.offer = offer
+      Object.assign(doc.catalog, prices)
+      doc.quote = offer.reference
+      doc.quoted_on = offer.issued
+      set('Imported five prices. Review the offer before calculating.')
+      preview(null)
+    })
+  }
   const reset = (key) =>
     edit(() => {
       const p = cfg.profiles[key]
+      preview(null)
       doc.series = key
       doc.vendor = p.vendor
       doc.offer = null
@@ -50,14 +65,7 @@ export function Supply({ doc, cfg, edit, request, task }) {
     if (!file) return
     task(async () => {
       if (file.size > 16000) throw Error('Use the five-row CSV template, up to 16 KB.')
-      const { offer, prices } = await request('/quote', { text: await file.text(), code })
-      edit(() => {
-        doc.offer = offer
-        Object.assign(doc.catalog, prices)
-        doc.quote = offer.reference
-        doc.quoted_on = offer.issued
-        set('Imported five prices. Review the offer before calculating.')
-      })
+      applyOffer(await request('/quote', { text: await file.text(), code }))
     })
   }
   const change = (key, value) =>
@@ -124,6 +132,43 @@ export function Supply({ doc, cfg, edit, request, task }) {
             />
           </label>
         </div>
+        {profile.module && (
+          <p>
+            Include {profile.module} with each quoted switch as a bundle. Confirm the part with the supplier.
+          </p>
+        )}
+        {cfg.supplier && user?.role === 'engineer' && (
+          <>
+            <p>
+              Fetch one current supplier offer for {code}. Only the catalogue code goes to the configured
+              supplier.
+            </p>
+            <button
+              onClick={() =>
+                task(async () => {
+                  preview(null)
+                  preview({ code, ...(await request('/quote-live', { code, consent: true }, user)) })
+                })
+              }
+            >
+              Fetch supplier prices
+            </button>
+            {offerPreview?.code === code && (
+              <>
+                <p>
+                  {offerPreview.offer.supplier} · {offerPreview.offer.reference} · through{' '}
+                  {offerPreview.offer.expires}
+                </p>
+                {Object.entries(offerPreview.offer.lines).map(([slot, line]) => (
+                  <p key={slot}>
+                    {slot} · {line.sku} · SGD {(line.cents / 100).toFixed(2)}
+                  </p>
+                ))}
+                <button onClick={() => applyOffer(offerPreview)}>Apply all five prices</button>
+              </>
+            )}
+          </>
+        )}
         {doc.offer ? (
           <>
             <p role="status">
@@ -191,7 +236,10 @@ export function SiteSettings({ office, edit }) {
       <div className="efields">
         <label>
           Band in GHz
-          <select value={p.band} onChange={(e) => set('band', e.target.value)}>
+          <select
+            value={p.band}
+            onChange={(e) => edit(() => (office.physical = { ...p, band: e.target.value, channels: [] }))}
+          >
             {['2.4', '5', '6'].map((b) => (
               <option key={b}>{b}</option>
             ))}
@@ -200,6 +248,8 @@ export function SiteSettings({ office, edit }) {
         {[
           ['eirp', 'Transmit EIRP · dBm'],
           ['threshold', 'Signal goal · dBm'],
+          ['noise', 'Noise floor · dBm'],
+          ['min_sinr', 'Minimum SINR · dB'],
           ['exponent', 'Path loss exponent'],
           ['rack_u', 'Rack size · U'],
           ['drop', 'Vertical drop · m'],
@@ -209,6 +259,26 @@ export function SiteSettings({ office, edit }) {
             <input type="number" step="any" value={p[key]} onChange={(e) => set(key, +e.target.value)} />
           </label>
         ))}
+      </div>
+      <div className="erow">
+        <label>
+          20 MHz channel candidates · blank uses defaults
+          <input
+            key={p.band}
+            defaultValue={p.channels.join(' ')}
+            placeholder={p.band === '5' ? '36 40 44 48' : p.band === '6' ? '5 21 37 53' : '1 6 11'}
+            onChange={(e) =>
+              set(
+                'channels',
+                e.target.value
+                  .trim()
+                  .split(/[,\s]+/)
+                  .filter(Boolean)
+                  .map(Number),
+              )
+            }
+          />
+        </label>
       </div>
       <p>
         Add a floor image and trace walls in Design → Wi-Fi. Rack and wall coordinates use the entire
@@ -229,6 +299,7 @@ export function SiteSettings({ office, edit }) {
 }
 
 export function Floor({ site, office, apply, busy, images, attach }) {
+  const [quality, layer] = useState(false)
   const [tool, select] = useState('ap'),
     [ap, pick] = useState(1),
     [start, mark] = useState(null)
@@ -237,6 +308,8 @@ export function Floor({ site, office, apply, busy, images, attach }) {
     [error, warn] = useState('')
   const p = { ...defaults, ...office.physical },
     rf = site.rf
+  const useRatio = quality && rf?.sinr
+  const target = useRatio ? rf.min_sinr : rf?.target
   const L = office.length,
     W = office.width
   function upload(file) {
@@ -276,6 +349,31 @@ export function Floor({ site, office, apply, busy, images, attach }) {
   if (!rf) return <p>Add length and width in Requirements → Floor area to enable the coverage model.</p>
   return (
     <div className="studio">
+      {rf.channels && (
+        <>
+          <div className="efields">
+            <label>
+              Coverage map
+              <select value={quality ? 'sinr' : 'signal'} onChange={(e) => layer(e.target.value === 'sinr')}>
+                <option value="signal">Strongest signal · dBm</option>
+                <option value="sinr">Co-channel SINR · dB</option>
+              </select>
+            </label>
+            <p>
+              <strong>{rf.usable}%</strong> meet both goals · {rf.overlap}% have two APs at or above the
+              signal goal.
+            </p>
+          </div>
+          <details>
+            <summary>20 MHz channel plan · {rf.channels.length} APs</summary>
+            <p>{rf.channels.map((c, i) => 'AP ' + (i + 1) + ' → ' + c).join(' · ')}</p>
+            <p>
+              Noise {rf.noise} dBm · SINR goal {rf.min_sinr} dB. This estimate assumes simultaneous
+              transmissions on the same channel. Check local rules and survey the floor.
+            </p>
+          </details>
+        </>
+      )}
       <div className="smetric">
         <Radio />
         <div>
@@ -380,7 +478,7 @@ export function Floor({ site, office, apply, busy, images, attach }) {
         {images[site.index] && <img alt="Office floor" src={images[site.index]} />}
         <svg aria-label="Predicted coverage" viewBox={'0 0 ' + L + ' ' + W} preserveAspectRatio="none">
           {visible &&
-            rf.cells.map((row, j) =>
+            (useRatio ? rf.sinr : rf.cells).map((row, j) =>
               row.map((v, i) => (
                 <rect
                   key={i + '-' + j}
@@ -388,10 +486,12 @@ export function Floor({ site, office, apply, busy, images, attach }) {
                   y={(j * W) / rf.cells.length}
                   width={L / row.length}
                   height={W / rf.cells.length}
-                  fill={v >= rf.target ? '#169988' : v >= rf.target - 6 ? '#ecad44' : '#de5848'}
-                  fillOpacity={v >= rf.target ? Math.min(0.7, 0.28 + (v - rf.target) / 48) : 0.59}
+                  fill={v >= target ? '#169988' : v >= target - 6 ? '#ecad44' : '#de5848'}
+                  fillOpacity={v >= target ? Math.min(0.7, 0.28 + (v - target) / 48) : 0.59}
                 >
-                  <title>{v} dBm</title>
+                  <title>
+                    {v} {useRatio ? 'dB' : 'dBm'}
+                  </title>
                 </rect>
               )),
             )}
@@ -430,8 +530,10 @@ export function Floor({ site, office, apply, busy, images, attach }) {
         <span>More than 6 dB below</span>
       </div>
       <p>
-        Estimated strongest signal using log-distance loss and traced walls. Confirm interference, channel
-        choice, roaming and actual coverage by survey.
+        {useRatio
+          ? 'Predicted signal to interference plus noise ratio.'
+          : 'Estimated strongest signal using log-distance loss and traced walls.'}{' '}
+        Confirm interference, channel choice, roaming and actual coverage by survey.
       </p>
     </div>
   )

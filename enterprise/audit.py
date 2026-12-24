@@ -3,6 +3,8 @@
 from ipaddress import IPv4Address, IPv4Network
 from itertools import combinations
 
+from enterprise.backbone import extra_checks
+
 
 def inspect(plan, doc):
     checks = []
@@ -13,6 +15,7 @@ def inspect(plan, doc):
     parent = IPv4Network(doc.block)
     protected = [IPv4Network(n) for n in plan["protected"]]
     networks = [IPv4Network(a["subnet"]) for s in plan["sites"] for a in s["allocations"]]
+    networks += [IPv4Network(s["transit"]) for s in plan["sites"] if s.get("transit")]
     networks += [IPv4Network(e["cidr"]) for e in plan["links"]]
     check(
         "Company",
@@ -63,4 +66,4 @@ def inspect(plan, doc):
         == plan["summary"]["cost"],
         f"SGD {plan['summary']['cost']:,.2f}",
     )
-    return checks
+    return checks + extra_checks(plan, doc)

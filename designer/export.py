@@ -48,6 +48,11 @@ def package(item):
                     if doc.get("edition") == 4 and doc["vendor"] == "Juniper"
                     else f"S{n}-R1 Gi0/0 → SW1 Gi1/1/1. Chain SWn Gi1/1/2 to the next switch Gi1/1/1."
                 ),
+                *(
+                    ["R2 Gi0/0 connects to the final switch second uplink. See gateways.csv."]
+                    if site.get("paired")
+                    else []
+                ),
                 "Assign AP management untagged. Map each wireless LAN to its tagged VLAN on the AP.",
                 "Use a dedicated access port for each phone. Reserved growth ports ship disabled.",
                 "",

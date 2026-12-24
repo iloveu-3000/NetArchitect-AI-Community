@@ -71,13 +71,16 @@ def cml(site):
     switch = [f"hostname S{idx}-LAB-SW"]
     for a in site["allocations"]:
         switch += [f"vlan {a['vlan']}", " exit"]
+    for port in range(2 if site.get("paired") else 1):
+        switch += [
+            f"interface GigabitEthernet0/{port}",
+            " switchport trunk encapsulation dot1q",
+            " switchport mode trunk",
+            " switchport trunk allowed vlan " + ",".join(str(a["vlan"]) for a in site["allocations"]),
+            " no shutdown",
+            " exit",
+        ]
     switch += [
-        "interface GigabitEthernet0/0",
-        " switchport trunk encapsulation dot1q",
-        " switchport mode trunk",
-        " switchport trunk allowed vlan " + ",".join(str(a["vlan"]) for a in site["allocations"]),
-        " no shutdown",
-        " exit",
         f"interface Vlan{mgmt['vlan']}",
         f" ip address {site['hardware']['management'][0]['ip']} {mgmt['subnet_mask']}",
         " no shutdown",
@@ -85,9 +88,12 @@ def cml(site):
         "end",
     ]
     nodes = []
-    for i, (definition, config) in enumerate(
-        [("iosv", site["configs"][f"S{idx}-R1.cfg"]), ("iosvl2", "\n".join(switch) + "\n")]
-    ):
+    links = [dict(id="l0", n1="n0", n2="n1", i1="i1", i2="i1", label="LAN trunk")]
+    devices = [("iosv", site["configs"][f"S{idx}-R1.cfg"]), ("iosvl2", "\n".join(switch) + "\n")]
+    if site.get("paired"):
+        devices.append(("iosv", site["configs"][f"S{idx}-R2.cfg"]))
+        links.append(dict(id="l1", n1="n2", n2="n1", i1="i1", i2="i2", label="Standby trunk"))
+    for i, (definition, config) in enumerate(devices):
         interfaces = [dict(id="i0", label="Loopback0", type="loopback")]
         interfaces += [
             dict(id="i" + str(n + 1), label=f"GigabitEthernet0/{n}", slot=n, type="physical")
@@ -96,7 +102,7 @@ def cml(site):
         nodes.append(
             dict(
                 id=f"n{i}",
-                label=f"S{idx}-" + ("SW" if i else "R1"),
+                label=f"S{idx}-" + ("R1", "SW", "R2")[i],
                 node_definition=definition,
                 x=-130 + 260 * i,
                 y=0,
@@ -118,7 +124,7 @@ def cml(site):
             notes="Ping " + mgmt["first_usable"] + " from SW.",
             version="0.1.0",
         ),
-        links=[dict(id="l0", n1="n0", n2="n1", i1="i1", i2="i1", label="LAN trunk")],
+        links=links,
         nodes=nodes,
     )
 

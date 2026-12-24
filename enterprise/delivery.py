@@ -1,11 +1,12 @@
 """Separate outward-facing proposal and internal engineering deliverables."""
 
+import json
 from html import escape
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from designer.export import csv_bytes
-from enterprise import simulators
+from enterprise import field, simulators
 
 
 def proposal(item):
@@ -92,6 +93,54 @@ def engineering(archive, item):
     rack = [["Site", "Unit from base", "Assignment", "Available U"]]
     review = [["Scope", "Check", "Status", "Evidence"]]
     plan = item["output"]
+    if all("paired" in site for site in plan["sites"]):
+        archive.writestr(
+            "field-evidence.json", json.dumps(field.template(item["payload"], plan), indent=2)
+        )
+    families = [["Site or link", "VLAN or tunnel", "IPv6 prefix", "R1 or hub", "R2 or branch", "Purpose"]]
+    failover = [["Site", "VLAN", "Virtual gateway", "R1", "R2", "Routed crosslink"]]
+    channels = [
+        [
+            "Site",
+            "AP",
+            "Band GHz",
+            "Channel",
+            "Width MHz",
+            "Noise dBm",
+            "SINR target dB",
+            "Joint coverage %",
+            "Dual AP coverage %",
+        ]
+    ]
+    for s in plan["sites"]:
+        if (rf := s.get("rf")) and "channels" in rf:
+            for n, ch in enumerate(rf["channels"], 1):
+                channels.append(
+                    [
+                        s["name"],
+                        n,
+                        rf["band"],
+                        ch,
+                        20,
+                        rf["noise"],
+                        rf["min_sinr"],
+                        rf["usable"],
+                        rf["overlap"],
+                    ]
+                )
+        for a in s["allocations"]:
+            if a.get("edges"):
+                failover.append(
+                    [s["name"], a["vlan"], a["first_usable"], *a["edges"], s.get("transit", "")]
+                )
+            if v := a.get("v6"):
+                families.append([s["name"], a["vlan"], v["prefix"], v["r1"], v["r2"], v["use"]])
+    for e in plan["links"]:
+        if v := e.get("v6"):
+            families.append([e["path"], e["id"], v["prefix"], v["r1"], v["r2"], v["use"]])
+    for name, table in [("ipv6", families), ("gateways", failover), ("channels", channels)]:
+        if len(table) > 1:
+            archive.writestr(name + ".csv", csv_bytes(table))
     for c in plan["audit"]:
         review.append([c["scope"], c["name"], "PASS" if c["passed"] else "BLOCK", c["detail"]])
     for k, status in (("errors", "BLOCK"), ("warnings", "REVIEW")):
@@ -124,7 +173,19 @@ def engineering(archive, item):
                 ]
             )
     archive.writestr("reservations.csv", csv_bytes(static))
-    samples = [["Site", "X metres", "Y metres", "Best dBm", "Goal dBm", "GHz", "EIRP dBm", "Exponent"]]
+    samples = [
+        [
+            "Site",
+            "X metres",
+            "Y metres",
+            "Best dBm",
+            "Goal dBm",
+            "GHz",
+            "EIRP dBm",
+            "Exponent",
+            "Co-channel SINR dB",
+        ]
+    ]
     for site, office in zip(item["output"]["sites"], item["payload"]["sites"]):
         name = site["name"]
         for i, unit in enumerate(site["rack"]["items"], 1):
@@ -155,6 +216,7 @@ def engineering(archive, item):
                             rf["band"],
                             rf["eirp"],
                             rf["exponent"],
+                            rf["sinr"][j][i] if "sinr" in rf else "",
                         ]
                     )
         simulators.export(archive, site)

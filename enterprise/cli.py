@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from enterprise import field
 from enterprise.delivery import customer_file
 from enterprise.handover import handover
 from enterprise.intake import from_csv
@@ -22,6 +23,12 @@ def main(args=None):
     parser.add_argument("--block")
     parser.add_argument(
         "--dns", action="append", help="Approved IPv4 resolver. Repeat for multiple servers."
+    )
+    parser.add_argument("--ipv6", help="IPv6 company /32 to /56")
+    parser.add_argument("--reserve6", action="append", help="Occupied IPv6 prefix")
+    parser.add_argument("--edge-pair", action="store_true", help="Two HSRPv2 gateways at each site")
+    parser.add_argument(
+        "--field", type=Path, help="Check completed field-evidence.json against the reviewed design"
     )
     parser.add_argument("--reserve", action="append", help="Additional occupied CIDR")
     parser.add_argument("--out", type=Path, help="New output folder for the two ZIPs and the plan JSON")
@@ -40,21 +47,36 @@ def main(args=None):
         )
         if not isinstance(data, dict):
             raise ValueError("Expected a project object.")
-        for field, value in (
+        for key, value in (
             ("customer", ns.company),
             ("name", ns.name),
             ("block", ns.block),
             ("dns", ns.dns),
+            ("ipv6", ns.ipv6),
         ):
             if value is not None:
-                data[field] = value
+                data[key] = value
         if ns.reserve:
             if not isinstance(data.get("reserved", []), list):
                 raise ValueError("Reserved space must be a list of CIDRs.")
             data["reserved"] = data.get("reserved", []) + ns.reserve
+        if ns.edge_pair:
+            data["edge_pair"] = True
+        if ns.reserve6:
+            if not isinstance(data.get("reserved6", []), list):
+                raise ValueError("IPv6 exclusions must be a list.")
+            data["reserved6"] = data.get("reserved6", []) + ns.reserve6
         data["acknowledged"] = ns.reviewed
         doc = Project.model_validate(data)
         plan = plan_project(doc)
+        if ns.field:
+            if not ns.reviewed or ns.out or not 0 < ns.field.stat().st_size <= 300000:
+                raise ValueError(
+                    "Use --reviewed and a completed evidence file up to 300 KB without --out."
+                )
+            result = field.evaluate(doc, plan, ns.field.read_text(encoding="utf-8-sig"))
+            print(json.dumps(result, indent=2))
+            return 3 if result["issues"] else 0
         print(
             json.dumps(
                 {

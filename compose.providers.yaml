@@ -1,0 +1,9 @@
+# Opt-in only. Pass secret values via the local shell or a secret manager.
+services:
+  planner:
+    environment:
+      NA_ENABLE_GEMINI: "${NA_ENABLE_GEMINI:-0}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      NA_GEMINI_MODEL: "${NA_GEMINI_MODEL:-gemini-3.1-flash-lite}"
+      NA_SUPPLIER_URL: "${NA_SUPPLIER_URL:-}"
+      NA_SUPPLIER_TOKEN: "${NA_SUPPLIER_TOKEN:-}"

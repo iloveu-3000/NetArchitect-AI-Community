@@ -24,9 +24,15 @@ class Physical(Form):
     eirp: int = Field(default=17, ge=1, le=30)
     exponent: float = Field(default=3, ge=2, le=5)
     threshold: int = Field(default=-67, ge=-85, le=-45)
+    noise: int = Field(default=-92, ge=-110, le=-60)
+    min_sinr: int = Field(default=20, ge=5, le=45)
+    channels: list[int] = Field(default_factory=list, max_length=16)
     walls: list[Wall] = Field(default_factory=list, max_length=16)
 
     def check_bounds(self, length, width):
+        allowed = CHANNELS[self.band]
+        if len(set(self.channels)) != len(self.channels) or not set(self.channels).issubset(allowed):
+            raise ValueError(f"Choose distinct 20 MHz candidates for {self.band} GHz from {allowed}.")
         if self.rack_x > length or self.rack_y > width:
             raise ValueError("The rack must be on the floor. Reset its position before resizing.")
         for w in self.walls:
@@ -60,37 +66,75 @@ def signal(ap, x, y, rules, at_one):
     return estimate
 
 
+CHANNELS = {"2.4": [1, 6, 11], "5": [36, 40, 44, 48, 149, 153, 157, 161], "6": list(range(5, 230, 16))}
+
+
+def channel_plan(points, rules, at_one):
+    """Greedy reuse. Prefer the channel with the lowest received power from placed APs."""
+    pool = rules.channels or CHANNELS[rules.band][:4]
+    assigned = []
+    for i, point in enumerate(points):
+        powers = dict.fromkeys(pool, 0.0)
+        for ap, ch in zip(points[:i], assigned, strict=True):
+            powers[ch] += 10 ** (signal(ap, point["x"], point["y"], rules, at_one) / 10)
+        assigned.append(min(pool, key=powers.get))
+    return assigned
+
+
 def predict(points, office):
     if not points:
         return None
     rules = office.physical
-    # Bound work on a large floor. Sample equal-area cells at their centres.
     nx, ny = min(40, office.length * 2), min(32, office.width * 2)
     at_one = rules.eirp - (32.45 + 20 * log10(float(rules.band)))
-    grid, covered = [], 0
+    channels = channel_plan(points, rules, at_one)
+    noise = 10 ** (rules.noise / 10)
+    grid, quality = [], []
+    covered = usable = roaming = 0
     for j in range(ny):
-        row = []
+        row, ratios = [], []
         for i in range(nx):
             x, y = (i + 0.5) * office.length / nx, (j + 0.5) * office.width / ny
-            value = max(signal(ap, x, y, rules, at_one) for ap in points)
-            value = round(value, 2)
+            signals = [signal(ap, x, y, rules, at_one) for ap in points]
+            best = max(range(len(points)), key=signals.__getitem__)
+            interference = sum(
+                10 ** (p / 10)
+                for k, p in enumerate(signals)
+                if k != best and channels[k] == channels[best]
+            )
+            sinr = round(signals[best] - 10 * log10(noise + interference), 2)
+            value = round(signals[best], 2)
             covered += value >= rules.threshold
+            usable += value >= rules.threshold and sinr >= rules.min_sinr
+            roaming += sum(p >= rules.threshold for p in signals) >= 2
             row.append(value)
+            ratios.append(sinr)
         grid.append(row)
+        quality.append(ratios)
+
+    def pct(n):
+        return round(100 * n / (nx * ny), 1)
+
     return dict(
-        coverage=round(100 * covered / (nx * ny), 1),
+        coverage=pct(covered),
         cells=grid,
         target=rules.threshold,
         weakest=min(map(min, grid)),
         band=rules.band,
         eirp=rules.eirp,
         exponent=rules.exponent,
+        channels=channels,
+        noise=rules.noise,
+        min_sinr=rules.min_sinr,
+        sinr=quality,
+        usable=pct(usable),
+        overlap=pct(roaming),
     )
 
 
 def build(site, office, plan):
     hw, rules, name = site["hardware"], office.physical, site["name"]
-    components = ["Edge router · assumed 1U"]
+    components = [f"Edge R{n + 1} · assumed 1U" for n in range(hw["bom"][0]["qty"])]
     links = []
     lengths = {}
     for ap in site["floor"]:
@@ -137,6 +181,15 @@ def build(site, office, plan):
     if site["rf"] and site["rf"]["coverage"] < 95:
         plan["warnings"].append(
             f"{name} · Under 95% of samples meet the signal target. Review AP positions and survey."
+        )
+    if site["rf"]:
+        rf = site["rf"]
+        if rf["usable"] < 95:
+            plan["warnings"].append(
+                f"{name} · Only {rf['usable']}% of samples meet both signal and SINR goals. Review reuse and measure interference."
+            )
+        plan["warnings"].append(
+            f"{name} · Confirm legal channels, indoor use and power limits for this location. The reuse estimate assumes simultaneous co-channel transmission."
         )
     if hw["aps"] and not site["floor"]:
         plan["warnings"].append(name + " · Add floor dimensions for RF and AP cable estimates.")

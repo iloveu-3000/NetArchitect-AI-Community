@@ -20,7 +20,7 @@ def distribute(rows, width, power, reserve):
             ):
                 break
         else:
-            if len(boxes) >= 8:
+            if len(boxes) >= 8 or port["watts"] * (100 + reserve) > power * 100:
                 return None
             box = {"watts": 0, "ports": []}
             boxes.append(box)
@@ -36,7 +36,7 @@ def distribute(rows, width, power, reserve):
     return boxes
 
 
-def hardware(site, catalog, limits=(370, 740)):
+def hardware(site, catalog, limits=(370, 740), paired=False):
     rows, wifi, present = [], 0, 0
     for dept in site.departments:
         for item in dept.items:
@@ -87,11 +87,17 @@ def hardware(site, catalog, limits=(370, 740)):
                 )
             )
     if not options:
+        if not max(limits) and any(p["watts"] for p in rows):
+            raise ValueError("Choose a PoE switch for powered devices or access points.")
         raise ValueError("The forecast exceeds eight switches with this power reserve. Split the site.")
     chosen = min(options, key=lambda o: (o["cost"], o["count"], o["width"]))
     speed = 500 if site.mbps <= 500 else 1000
     parts = [
-        (f"Edge router · {speed} Mbps", 1, catalog.router500 if speed == 500 else catalog.router1000),
+        (
+            f"Edge router · {speed} Mbps",
+            2 if paired else 1,
+            catalog.router500 if speed == 500 else catalog.router1000,
+        ),
         (f"PoE+ switch · {chosen['width']} ports", chosen["count"], chosen["price"]),
         ("Wireless access point", aps, catalog.ap),
     ]

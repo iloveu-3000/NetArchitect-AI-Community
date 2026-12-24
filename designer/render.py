@@ -6,7 +6,7 @@ from jinja2 import Environment, StrictUndefined
 
 templates = Environment(undefined=StrictUndefined, autoescape=False, trim_blocks=True, lstrip_blocks=True)
 router = templates.from_string("""! REVIEW DRAFT - generic IOS-style LAN edge, no WAN or credentials
-hostname S{{ index }}-R1
+hostname S{{ index }}-R{{ role }}
 interface GigabitEthernet0/0
  no ip address
  no shutdown
@@ -25,12 +25,25 @@ ip access-list extended OUTBOUND_{{ a.vlan }}
 {% endif %}
 interface GigabitEthernet0/0.{{ a.vlan }}
  encapsulation dot1Q {{ a.vlan }}
+{% if paired %}
+ ip address {{ a.edges[role-1] }} {{ a.subnet_mask }}
+ standby version 2
+ standby {{ a.vlan }} ip {{ a.first_usable }}
+ standby {{ a.vlan }} priority {{ 110 if role==1 else 100 }}
+ standby {{ a.vlan }} preempt delay minimum 60
+{% else %}
  ip address {{ a.first_usable }} {{ a.subnet_mask }}
+{% endif %}
+{% if relays and not a.infra and a.dhcp.dhcp_start %}
+{% for host in relays %}
+ ip helper-address {{ host }}
+{% endfor %}
+{% endif %}
 {% if a.isolated %}
  ip access-group OUTBOUND_{{ a.vlan }} in
 {% endif %}
  exit
-{% if not a.infra and a.dhcp.dhcp_start %}
+{% if not relays and role == 1 and not a.infra and a.dhcp.dhcp_start %}
 ip dhcp excluded-address {{ a.dhcp.excluded[0] }} {{ a.dhcp.excluded[1] }}
 ip dhcp pool USERS_{{ a.vlan }}
  network {{ a.network_address }} {{ a.subnet_mask }}
@@ -52,14 +65,16 @@ def internal_dns(dns, company):
 
 def render_site(site, company, dns=()):
     idx, rows, hw = site["index"], site["allocations"], site["hardware"]
-    txt = router.render(
-        **site,
-        parent=IPv4Network(company),
-        parent_mask=lambda cidr: IPv4Network(cidr).hostmask,
-        dns=dns,
-        internal=internal_dns(dns, company),
-    )
-    configs = {f"S{idx}-R1.cfg": txt}
+    configs = {}
+    for role in range(1, 3 if site.get("paired") else 2):
+        configs[f"S{idx}-R{role}.cfg"] = router.render(
+            **site,
+            role=role,
+            parent=IPv4Network(company),
+            parent_mask=lambda cidr: IPv4Network(cidr).hostmask,
+            dns=dns,
+            internal=internal_dns(dns, company),
+        )
     mgmt = next(a for a in rows if a["infra"])
     tags = ",".join(str(t) for t in sorted(a["vlan"] for a in rows))
     ssids = ",".join(str(t) for t in sorted(a["vlan"] for a in rows if a["wifi"] or a["infra"]))
@@ -76,7 +91,7 @@ def render_site(site, company, dns=()):
             " exit",
             "ip default-gateway " + mgmt["first_usable"],
         ]
-        for uplink in [1, 2] if box["id"] < hw["count"] else [1]:
+        for uplink in [1, 2] if box["id"] < hw["count"] or site.get("paired") else [1]:
             lines += [
                 f"interface GigabitEthernet1/1/{uplink}",
                 " switchport mode trunk",
@@ -120,18 +135,30 @@ def verify(site, dns=()):
         vlan, d = a["vlan"], a["dhcp"]
         devices &= (
             f"interface GigabitEthernet0/0.{vlan}\n encapsulation dot1Q {vlan}\n"
-            f" ip address {net[1]} {net.netmask}\n" in r
+            f" ip address {net[2 if site.get('paired') else 1]} {net.netmask}\n" in r
         )
         if d["dhcp_start"]:
             scope &= (
                 IPv4Address(d["dhcp_start"]) > IPv4Address(d["excluded"][1])
                 and IPv4Address(d["dhcp_end"]) == net[-2]
                 and d["dynamic_clients"] <= d["lease_capacity"]
-                and f"ip dhcp excluded-address {d['excluded'][0]} {d['excluded'][1]}\n" in r
-                and f"ip dhcp pool USERS_{vlan}\n network {net.network_address} {net.netmask}\n default-router {net[1]}\n"
-                + (f" dns-server {' '.join(dns)}\n" if dns else "")
-                in r
             )
+            if site.get("relays"):
+                for role in range(1, 3 if site.get("paired") else 2):
+                    body = configs[f"S{idx}-R{role}.cfg"]
+                    section = body.partition(f"interface GigabitEthernet0/0.{vlan}\n")[2].partition(
+                        " exit\n"
+                    )[0]
+                    scope &= "ip dhcp pool" not in body and all(
+                        f" ip helper-address {server}\n" in section for server in site["relays"]
+                    )
+            else:
+                scope &= (
+                    f"ip dhcp excluded-address {d['excluded'][0]} {d['excluded'][1]}\n" in r
+                    and f"ip dhcp pool USERS_{vlan}\n network {net.network_address} {net.netmask}\n default-router {net[1]}\n"
+                    + (f" dns-server {' '.join(dns)}\n" if dns else "")
+                    in r
+                )
         if a["isolated"]:
             acl &= (
                 f" ip access-group OUTBOUND_{vlan} in\n" in r
@@ -139,7 +166,7 @@ def verify(site, dns=()):
             )
     for box in hw["boxes"]:
         sw = configs[f"S{idx}-SW{box['id']}.cfg"]
-        for uplink in [1, 2] if box["id"] < hw["count"] else [1]:
+        for uplink in [1, 2] if box["id"] < hw["count"] or site.get("paired") else [1]:
             uplinks &= f"interface GigabitEthernet1/1/{uplink}\n switchport mode trunk\n" + trunk in sw
         uplinks &= all(f"\nvlan {tag}\n" in sw for tag in tags)
         for p in box["ports"]:

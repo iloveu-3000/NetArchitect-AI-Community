@@ -58,6 +58,13 @@ def explain(query):
             f"Taking the larger estimate and the site minimum gives {hw['aps']}. Verify with a survey."
         )
     if re.search(r"\b(backup|wan|routing|ospf|failover)\b", text):
+        if project.edge_pair:
+            return (
+                plan["architecture"]
+                + ". HSRPv2 protects the gateway. "
+                + ("Both routers relay to external DHCP." if project.dhcp_servers else "R1 serves DHCP.")
+                + " Test upstream and lease failures separately."
+            )
         return (
             plan["architecture"]
             + ". "
@@ -83,7 +90,7 @@ def explain(query):
         matches = groups
     if matches:
         return " ".join(
-            f"{a['department']} has {a['current_devices']} devices. With {a['growth_percent']:g}% growth and one gateway it needs {a['required_ips']} usable addresses. {a['subnet']} gives {a['usable_addresses']}, leaving {a['spare_addresses']} spare."
+            f"{a['department']} has {a['current_devices']} devices. With {a['growth_percent']:g}% growth and {a['gateway_count']} gateway addresses it needs {a['required_ips']} usable addresses. {a['subnet']} gives {a['usable_addresses']}, leaving {a['spare_addresses']} spare."
             for a in matches
         )
     return "Ask about a department’s subnet, the site budget, power, wireless, backup paths or a growth percentage."

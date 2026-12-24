@@ -53,6 +53,46 @@ register(
     (990, 1710),
 )
 
+# Ratings with one default PSU. The SGD figures are editable scenario inputs.
+for suffix, speed, adder in (("4G", "4 × 1G", 0), ("4X", "4 × 1/10G", 200)):
+    register(
+        "DATA-" + suffix,
+        "Cisco",
+        f"Catalyst 9200L · {speed} · data only",
+        (f"C9200L-24T-{suffix}", f"C9200L-48T-{suffix}"),
+        (0, 0),
+        speed,
+        ("125 W", "125 W"),
+        (740 + adder, 1220 + adder),
+    )
+    for full in (False, True):
+        code = "9300L-" + suffix + ("-PF" if full else "")
+        register(
+            code,
+            "Cisco",
+            f"Catalyst 9300L · {speed}" + (" · 890 W on 48 ports" if full else " · 505 W"),
+            (f"C9300L-24P-{suffix}", f"C9300L-48{'PF' if full else 'P'}-{suffix}"),
+            (505, 890 if full else 505),
+            speed,
+            ("715 W", "1100 W" if full else "715 W"),
+            (1850 + adder, (2980 if full else 2450) + adder),
+        )
+        PROFILES[code]["source"] = CISCO.replace("9200", "9300")
+
+for low in (False, True):
+    code = "9200-NM" + ("-PL" if low else "")
+    register(
+        code,
+        "Cisco",
+        "Catalyst 9200 · modular 4G" + (" · lower 48-port power" if low else ""),
+        ("C9200-24P", "C9200-48PL" if low else "C9200-48P"),
+        (370, 370 if low else 740),
+        "C9200-NM-4G · 4 × 1G",
+        ("600 W", "600 W" if low else "1 kW"),
+        (1300, 1880 if low else 2190),
+    )
+    PROFILES[code]["module"] = "C9200-NM-4G"
+
 SLOTS = ("switch24", "switch48", "router500", "router1000", "ap")
 HEADER = ["supplier", "reference", "issued", "expires", "currency", "slot", "sku", "unit_price"]
 
@@ -137,4 +177,6 @@ def equip(site, doc):
         keys = ["router" + str(hw["speed"]), picked["slot"], "ap"]
         for row, key in zip(hw["bom"], keys):
             row["item"] = doc.offer.lines[key].sku
+    if selected.get("module"):
+        hw["bom"][1]["item"] += " + " + selected["module"] + " bundle"
     return picked

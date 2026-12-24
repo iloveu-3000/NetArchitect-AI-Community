@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/iloveu-3000/NetArchitect-AI-Community/actions/workflows/checks.yml/badge.svg)](https://github.com/iloveu-3000/NetArchitect-AI-Community/actions/workflows/checks.yml) · [MIT license](LICENSE) · [Release notes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-**Turn an office inventory into a checked IPv4 plan, equipment estimate and customer proposal.** Run locally from a browser or terminal. The calculations work without an AI account, cloud connection or access to network devices.
+**Turn an office inventory into a checked IPv4 and optional IPv6 plan, equipment estimate and customer proposal.** Run locally from a browser or terminal. The calculations work without an AI account, cloud connection or access to network devices.
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
@@ -29,6 +29,12 @@ Open [http://127.0.0.1:8060](http://127.0.0.1:8060/). The first build downloads 
 
 ![Brief input, CSV import and saved project entry points](docs/start.png)
 
+### Rehearse a redundant office design
+
+Open **Brief → Open a saved design** and choose [paired-office.json](examples/paired-office.json). Review the requirements and calculate. The same 140 devices now have two routers per site and separate primary and backup links. Verify the Sales virtual IP, both physical gateway addresses and the first DHCP lease under **Addressing**. Check **Wi-Fi** for weak spots and **Field review** for missing evidence.
+
+The [engineering guide](docs/engineering.md) covers the four-router failover lab, channel planning, external DHCP servers, supplier prices and field checks. This version supports engineering review and controlled pilots. Physical devices and real customer sites need independent validation.
+
 ## Bring your own inventory
 
 Use UTF-8 CSV with the exact header from the template. Keep one row per device group and one consistent spelling per site and department.
@@ -51,6 +57,8 @@ The first row sets the hub. Keep existing allocations in the occupied CIDR field
 |---|---|
 | `design-checks.csv` | Review passed checks, blockers and assumptions |
 | `addresses.csv`, `reservations.csv` | Compare VLANs, subnet boundaries, gateways, printer reservations and DHCP capacity |
+| `gateways.csv`, `ipv6.csv` | Check paired gateways and IPv6 assignments when selected |
+| `channels.csv`, `field-evidence.json` | Review radio reuse on modeled floors and collect private field observations |
 | `ports.csv`, `rack.csv`, `cables.csv` | Review switch allocation, growth reservations, rack occupancy and unmapped runs |
 | `hardware.csv`, `BOM.md` | Review equipment quantities and SGD cost assumptions |
 | `floor.csv`, `rf-samples.csv` | Inspect AP placement and estimated signal at sample points |
@@ -60,8 +68,8 @@ The first row sets the hub. Keep existing allocations in the occupied CIDR field
 
 ### Limits to consider before you quote
 
-- Plan up to 12 sites with one private IPv4 block, one hub and one rectangular floor per site. This version assumes one gateway per LAN, dedicated phone ports and a maximum of eight access switches per wiring zone. Dual paths still share one router.
-- The switch catalogue uses selected [Cisco Catalyst 9200L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html) and [Juniper EX3400](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-power-system.html) power ratings. Check the supply, uplinks and exact part numbers. AP and router sizing uses generic capacity profiles. A supplier CSV provides prices, without live vendor or stock verification.
+- Plan up to 12 sites with one private IPv4 block, one hub and one rectangular floor per site. Allow dedicated phone ports and at most eight access switches per wiring zone. Two WAN paths share one router unless you select paired edges. A shared access switch or power feed can still fail.
+- The switch catalogue uses 21 distinct switch models across [Cisco Catalyst 9200 and 9200L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html), [Catalyst 9300L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9300-series-switches/nb-06-cat9300-ser-data-sheet-cte-en.html) and [Juniper EX3400](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-power-system.html) power ratings. Check the supply, uplinks and exact part numbers. AP and router sizing uses generic capacity profiles. Use a supplier CSV or an operator-configured HTTPS price feed. Confirm stock, support and orderable bundles with a supplier.
 - To try floor planning, import [this fictional project](examples/meridian-studio.json). Use **Design → Wi-Fi** to overlay a cropped image, trace walls and move APs. The floor image stays in the current view. The design retains coordinates. Predicted coverage uses log-distance loss plus traced wall attenuation. Measure interference, coverage and cable routes on site.
 - WAN links and policies express design intent. Verify optics, STP, routing, firewall rules, DNS, NAT and availability separately. Test drafts in an authorized lab. This app cannot push changes to devices. CML requires compatible licensed images. No vendor software is bundled.
 
@@ -100,7 +108,7 @@ Sign in as the engineer, save the project and submit it. A reviewer can compare 
 
 ## Optional AI and privacy
 
-The local English reader recognizes explicit device counts and common brief patterns. Check any omitted or ambiguous requirements. The offline assistant ranks calculated findings. The optional Gemini integration can extract a brief or rank findings. It is **off by default** and the supplied Compose service passes no API keys. For an intentional native installation set `NA_ENABLE_GEMINI=1` and `GEMINI_API_KEY` in the server environment, then sign in as an engineer. Each request requires confirmation, may incur charges and sends the brief or question with computed summaries. Never submit protected customer information without authorization. Provider availability is unverified for this release.
+The local English reader recognizes explicit device counts and common brief patterns. Check any omitted or ambiguous requirements. The offline assistant ranks calculated findings. The optional Gemini integration can extract a brief or rank findings. It is **off by default** and the supplied Compose service passes no API keys. For an intentional native installation set `NA_ENABLE_GEMINI=1` and `GEMINI_API_KEY` in the server environment, then sign in as an engineer. Each request requires confirmation, may incur charges and sends the brief or question with computed summaries. Never submit protected customer information without authorization. Two fictional requests succeeded during local release testing. Availability depends on model access, credentials and quota. See the [provider setup](docs/engineering.md) before enabling outbound requests.
 
 ## Build and contribute
 

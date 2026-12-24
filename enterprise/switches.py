@@ -27,7 +27,7 @@ def junos(site):
             path = f"set interfaces {port} unit 0 family ethernet-switching"
             lines.extend([f"{path} interface-mode {mode}", f"{path} vlan members [ {members} ]"])
 
-        for n in range(2 if box["id"] < hw["count"] else 1):
+        for n in range(2 if box["id"] < hw["count"] or site.get("paired") else 1):
             configure(f"ge-0/2/{n}", "trunk", tags)
         for n in range(hw["width"]):
             port = f"ge-0/0/{n}"
@@ -58,7 +58,7 @@ def junos(site):
         verified &= all(f"set vlans LAN_{a['vlan']} vlan-id {a['vlan']}\n" in text for a in rows)
         verified &= all(
             f"ge-0/2/{i} unit 0 family ethernet-switching vlan members [ {tags} ]" in text
-            for i in range(2 if box["id"] < hw["count"] else 1)
+            for i in range(2 if box["id"] < hw["count"] or site.get("paired") else 1)
         )
     site["checks"]["Junos access and trunk mapping"] = verified
     return verified

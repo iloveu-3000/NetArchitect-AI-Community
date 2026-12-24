@@ -32,16 +32,31 @@ def compare(current, prior):
 
     def values(record):
         return {
-            (s["name"], a["department"]): (a["subnet"], a["vlan"])
+            (s["name"], a["department"]): (a["subnet"], a["vlan"], a.get("v6", {}).get("prefix", ""))
             for s in record["output"]["sites"]
             for a in s["allocations"]
         }
 
+    for key, label in [
+        ("ipv6", "IPv6 parent"),
+        ("reserved6", "IPv6 exclusions"),
+        ("edge_pair", "Paired routers"),
+        ("series", "Equipment series"),
+        ("backup", "WAN backup"),
+        ("dhcp_servers", "DHCP relay destinations"),
+    ]:
+        old, new = prior["payload"].get(key), current["payload"].get(key)
+        if old != new:
+            changes.append(dict(metric=label, previous=str(old or "Off"), current=str(new or "Off")))
     a, b = values(prior), values(current)
     for key in sorted(a.keys() | b.keys()):
 
         def fmt(data):
-            return f"{data[key][0]} · VLAN {data[key][1]}" if key in data else "Absent"
+            return (
+                f"{data[key][0]} · VLAN {data[key][1]} {data[key][2]}".strip()
+                if key in data
+                else "Absent"
+            )
 
         if a.get(key) != b.get(key):
             changes.append(dict(metric=" / ".join(key), previous=fmt(a), current=fmt(b)))

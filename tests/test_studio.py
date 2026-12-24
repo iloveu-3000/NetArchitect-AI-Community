@@ -55,10 +55,19 @@ def csv_text(end=45):
 def test_equipment(doc, code):
     doc.vendor = supply.PROFILES[code]["vendor"]
     doc.series = code
+    if code.startswith("DATA-"):
+        with pytest.raises(ValueError, match="Choose a PoE"):
+            planning.plan_project(doc)
+        return
     plan = planning.plan_project(doc)
     assert not plan["errors"]
     site = plan["sites"][0]
-    assert site["hardware"]["budget"] == (370 if code.endswith("-PL") else 740)
+    expected = (
+        (890 if code.endswith("-PF") else 505)
+        if code.startswith("9300L")
+        else (370 if code.endswith("-PL") else 740)
+    )
+    assert site["hardware"]["budget"] == expected
     assert site["hardware"]["model"] == supply.PROFILES[code]["parts"][1]["sku"]
     if doc.vendor == "Juniper":
         text = site["configs"]["S1-SW1.set"]

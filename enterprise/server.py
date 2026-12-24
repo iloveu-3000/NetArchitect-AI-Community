@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from designer import records
 from designer.models import Catalog
-from enterprise import __version__, advisor, supply, team
+from enterprise import __version__, advisor, feed, field, supply, team
 from enterprise.access import credentials, invoke, login, logout
 from enterprise.coach import Question, explain
 from enterprise.delivery import customer_file
@@ -31,6 +31,7 @@ from planner import control
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "frontend" / "dist"
 CLOUD = Lock()
+FEED = Lock()
 
 
 def compute(doc):
@@ -153,6 +154,7 @@ def create_app(file=None, web=WEB):
         return dict(
             team=team_only,
             profiles=supply.PROFILES,
+            supplier=feed.enabled(),
             columns=supply.HEADER,
             example=EXAMPLE,
             prices=Catalog(),
@@ -170,6 +172,20 @@ def create_app(file=None, web=WEB):
     @app.post("/api/quote")
     def quote(sheet: supply.Sheet):
         return invoke(supply.read_quote, sheet)
+
+    @app.post("/api/quote-live")
+    def live_quote(doc: feed.Refresh, user=Depends(credentials)):
+        invoke(control.require, user, "engineer")
+        if not doc.consent or not feed.enabled():
+            raise HTTPException(403, "Configure a supplier and confirm this refresh.")
+        if not FEED.acquire(blocking=False):
+            raise HTTPException(429, "A supplier request is already running.")
+        try:
+            return invoke(feed.refresh, doc.code)
+        except feed.FeedError as exc:
+            raise HTTPException(502, str(exc)) from None
+        finally:
+            FEED.release()
 
     @app.post("/api/read")
     def read_brief(doc: RequestText):
@@ -217,12 +233,16 @@ def create_app(file=None, web=WEB):
         finally:
             CLOUD.release()
 
+    @app.post("/api/field")
+    def field_check(submission: field.Submission):
+        return invoke(field.evaluate, submission.project, preview(submission.project), submission.text)
+
     @app.post("/api/compare")
     def compare_snapshot(doc: Snapshot):
         if doc.site > len(doc.project.sites):
             raise HTTPException(422, "Select a valid project site.")
         site = preview(doc.project)["sites"][doc.site - 1]
-        return invoke(compare, site, doc.os, doc.text)
+        return invoke(compare, site, doc.os, doc.text, doc.role)
 
     @app.get("/api/projects")
     def projects(user=Depends(credentials)):

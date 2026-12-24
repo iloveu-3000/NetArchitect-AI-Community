@@ -6,7 +6,7 @@ from math import ceil, sqrt
 
 from designer.planning import design, network
 from designer.render import internal_dns
-from enterprise import audit, physical, supply, switches
+from enterprise import audit, backbone, physical, supply, switches
 from planner.vlsm import _unallocated
 
 CATALOG = {
@@ -51,16 +51,20 @@ def wan(plan, project):
     company = project.block
     used = [*project.reserved, *(s["block"] for s in plan["sites"])]
     links = []
+
+    def allocate():
+        space = next(
+            (IPv4Network(v) for v in _unallocated(company, used) if IPv4Network(v).prefixlen <= 30), None
+        )
+        if not space:
+            raise ValueError("Reserve more company space for the inter-site /30 links.")
+        block = next(space.subnets(new_prefix=30))
+        used.append(str(block))
+        return block
+
     for branch in plan["sites"][1:]:
-        for cost in [10, 100] if project.backup else [10]:
-            space = next(
-                (IPv4Network(v) for v in _unallocated(company, used) if IPv4Network(v).prefixlen <= 30),
-                None,
-            )
-            if not space:
-                raise ValueError("Reserve more company space for the inter-site /30 links.")
-            block = next(space.subnets(new_prefix=30))
-            used.append(str(block))
+        for cost in [10, 100] if project.backup or project.edge_pair else [10]:
+            block = allocate()
             links.append(
                 dict(
                     id=100 + len(links),
@@ -73,9 +77,8 @@ def wan(plan, project):
                     path="Primary" if cost == 10 else "Backup",
                 )
             )
-    plan["free"] = _unallocated(company, used)
     plan["links"] = links
-    if not links and project.backup:
+    if not links and project.backup and not project.edge_pair:
         plan["errors"].append("For a single site, remove the WAN backup option or add a second office.")
     for site in plan["sites"]:
         idx = site["index"]
@@ -83,27 +86,37 @@ def wan(plan, project):
         site["routing"] = ""
         if not edges:
             continue
-        lines = ["! Reference only. Requires pre-built protected tunnel interfaces and an underlay."]
-        for link in edges:
-            ip = link["left"] if idx == 1 else link["right"]
-            lines += [
-                f"interface Tunnel{link['id']}",
-                f" ip address {ip} 255.255.255.252",
-                f" ip ospf cost {link['cost']}",
-                " ip ospf network point-to-point",
-                " ip ospf 10 area 0",
-                " exit",
+        if project.edge_pair:
+            site["transit"] = str(allocate())
+        for role in [1, 2] if project.edge_pair else [1]:
+            selected = [e for e in edges if not project.edge_pair or (e["cost"] == 10) == (role == 1)]
+            interfaces = [
+                (f"Tunnel{e['id']}", e["left"] if idx == 1 else e["right"], e["cost"]) for e in selected
             ]
-        lines += ["router ospf 10", " passive-interface default"]
-        for link in edges:
-            lines.append(f" no passive-interface Tunnel{link['id']}")
-        for row in site["allocations"]:
-            if not (row["isolated"] or row["infra"]):
-                lines.append(
-                    f" network {row['network_address']} {IPv4Network(row['subnet']).hostmask} area 0"
-                )
-        site["routing"] = "\n".join([*lines, " exit", "end", ""])
-        site["configs"][f"S{idx}-OSPF-reference.cfg"] = site["routing"]
+            if project.edge_pair:
+                interfaces.append(("GigabitEthernet0/1", str(IPv4Network(site["transit"])[role]), 5))
+            lines = [f"! S{idx}-R{role} reference only. Requires protected tunnels and an underlay."]
+            for port, ip, cost in interfaces:
+                lines += [
+                    f"interface {port}",
+                    f" ip address {ip} 255.255.255.252",
+                    f" ip ospf cost {cost}",
+                    " ip ospf network point-to-point",
+                    " ip ospf 10 area 0",
+                    " exit",
+                ]
+            lines += ["router ospf 10", " passive-interface default"]
+            lines += [f" no passive-interface {port}" for port, _, _ in interfaces]
+            for row in site["allocations"]:
+                if not (row["isolated"] or row["infra"]):
+                    lines.append(
+                        f" network {row['network_address']} {IPv4Network(row['subnet']).hostmask} area 0"
+                    )
+            text = "\n".join([*lines, " exit", "end", ""])
+            site["routing"] += text
+            suffix = f"-R{role}" if project.edge_pair else ""
+            site["configs"][f"S{idx}{suffix}-OSPF-reference.cfg"] = text
+    plan["free"] = _unallocated(company, used)
 
 
 def plan_project(project):
@@ -119,7 +132,7 @@ def plan_project(project):
     # Never put a new gateway, DHCP lease or /30 on an existing internal DNS host.
     parent = network(project.block)
     reserved = [network(r) for r in project.reserved]
-    for server in project.dns:
+    for server in [*project.dns, *project.dhcp_servers]:
         host = IPv4Network(server + "/32")
         if host.subnet_of(parent) and not any(host.subnet_of(other) for other in reserved):
             sized.reserved.append(str(host))
@@ -147,6 +160,11 @@ def plan_project(project):
             f" ({branches / hub.mbps:.1f} to 1). Raise the hub speed or record the agreed ratio."
             + (" The largest modeled router handles 1,000 Mbps." if branches > 1000 else "")
         )
+    choice = supply.profile(project.vendor, project.series)
+    if choice.get("module"):
+        result["warnings"].append(
+            "Check that the quoted switch bundle includes one C9200-NM-4G module per switch. Unbundled modules are outside the subtotal."
+        )
     if project.vendor == "Juniper":
         result["warnings"].append(
             "Junos ELS switch drafts assume 1G uplinks ge-0/2/x. Confirm optics, model, PoE and syntax. The router remains IOS-style."
@@ -155,7 +173,23 @@ def plan_project(project):
         result["warnings"].append(
             "Obtain WAN underlay, VPN peer, certificate, NAT and firewall details before implementation."
         )
-    if project.backup:
+    if project.dhcp_servers:
+        result["warnings"].append(
+            "DHCP relay to "
+            + ", ".join(project.dhcp_servers)
+            + ". Provision synchronized external scopes with the planned ranges, gateways and DNS. Verify return routes for every VLAN, including guests. Limit helper forwarding to DHCP on the target platform."
+        )
+    if project.edge_pair:
+        result["warnings"].append(
+            "HSRPv2 protects the IPv4 gateway only. "
+            + ("Test both external DHCP servers." if project.dhcp_servers else "R1 alone serves DHCP.")
+            + " Test upstream tracking, independent power, switch failures and DHCP continuity. R2 connects to the last switch's second uplink."
+        )
+        if len(project.sites) > 1:
+            result["warnings"].append(
+                "Use independent WAN paths and a dedicated routed Gi0/1 crosslink at each site. Verify OSPF convergence and underlay separation."
+            )
+    elif project.backup:
         result["warnings"].append(
             "Two paths still share one router at each site. Confirm independent providers and power."
         )
@@ -205,7 +239,10 @@ def plan_project(project):
                 office.name
                 + " · Compare a distribution pair with the proposed switch chain before approval."
             )
+        if project.edge_pair:
+            site["architecture"] += " · two HSRPv2 edges"
     wan(result, sized)
+    backbone.prefixes(result, project)
     if branches > 1000:
         result["errors"].append(
             "Aggregate branch demand exceeds the 1 Gbps edge profile. Revisit the WAN design."
@@ -224,8 +261,10 @@ def plan_project(project):
     result["architecture"] = (
         "Single office"
         if not result["links"]
-        else ("Dual-path" if project.backup else "Single-path") + " hub and spoke"
+        else ("Dual-path" if project.backup or project.edge_pair else "Single-path") + " hub and spoke"
     )
+    if project.edge_pair:
+        result["architecture"] += " · paired edge"
     result["vpn"] = (
         "Route-based IPsec intent · IKEv2 with certificate identity · provision peers separately"
         if result["links"]

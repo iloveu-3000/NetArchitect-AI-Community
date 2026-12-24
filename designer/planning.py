@@ -32,11 +32,11 @@ def check_unique(labels, what):
         raise ValueError(f"Use distinct {what} names.")
 
 
-def prepare(site, catalog, limits=(370, 740)):
+def prepare(site, catalog, limits=(370, 740), paired=False):
     check_unique(
         [d.name for d in site.departments] + ["Infrastructure"], "department (Infrastructure is reserved)"
     )
-    hw = hardware(site, catalog, limits)
+    hw = hardware(site, catalog, limits, paired)
     used = (
         {d.vlan for d in site.departments if d.vlan}
         | set(site.avoid_vlans)
@@ -69,13 +69,16 @@ def prepare(site, catalog, limits=(370, 740)):
     )
     size = 0
     for row in groups:
-        demand = calculate_demand(sum(row["devices"].values()), row.get("growth_percent", site.growth), 1)
+        demand = calculate_demand(
+            sum(row["devices"].values()), row.get("growth_percent", site.growth), 3 if paired else 1
+        )
         size += 2 ** (32 - choose_prefix(demand["required_ips"]))
     return hw, groups, 32 - ceil(log2(size))
 
 
 def site_plan(project, site, data, idx, block, reserved):
     hw, groups, _ = data
+    paired = getattr(project, "edge_pair", False)
     avoid = sorted(set(site.avoid_vlans) | {1, 999, 1002, 1003, 1004, 1005})
     plan = plan_lan(
         dict(
@@ -83,7 +86,7 @@ def site_plan(project, site, data, idx, block, reserved):
             proposed_assumptions=dict(
                 available_block=str(block),
                 growth_percent=site.growth,
-                gateway_count=1,
+                gateway_count=3 if paired else 1,
                 vlan_candidates=list(range(110, 991, 10)) + list(range(2, 999)),
             ),
             lab_baseline=dict(
@@ -94,6 +97,9 @@ def site_plan(project, site, data, idx, block, reserved):
     info = {d.name: d for d in site.departments}
     allocations = plan["allocations"]
     for row in allocations:
+        if paired:
+            subnet = network(row["subnet"])
+            row["edges"] = [str(subnet[2]), str(subnet[3])]
         d = info.get(row["department"])
         if d is not None:
             row["current_devices"] = sum(i.count for i in d.items)
@@ -112,6 +118,8 @@ def site_plan(project, site, data, idx, block, reserved):
                 spare_leases=0,
                 excluded=[str(a), row["last_usable"]],
             )
+            if paired:
+                a += 2
             hw["management"] = [
                 {"name": f"S{idx}-SW{k}", "ip": str(a + k)} for k in range(1, hw["count"] + 1)
             ]
@@ -123,6 +131,8 @@ def site_plan(project, site, data, idx, block, reserved):
         for port in box["ports"]:
             port["vlan"] = hw["vlans"][port["department"]]
     result = dict(
+        paired=paired,
+        relays=getattr(project, "dhcp_servers", []),
         index=idx,
         name=site.name,
         block=str(block),
@@ -152,6 +162,7 @@ def design(project):
                 s,
                 project.catalog,
                 project.power_limits() if hasattr(project, "power_limits") else (370, 740),
+                getattr(project, "edge_pair", False),
             )
             if s.block:
                 net = network(s.block)

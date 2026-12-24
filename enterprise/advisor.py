@@ -55,8 +55,8 @@ def findings(query):
     )
     add(
         "wireless",
-        2 if hw["aps"] and (not rf or rf["coverage"] < 95) else 1,
-        f"{rf['coverage']}% of floor samples meet {rf['target']} dBm."
+        2 if hw["aps"] and (not rf or rf["usable"] < 95) else 1,
+        f"{rf['coverage']}% of floor samples meet {rf['target']} dBm. {rf['usable']}% also meet {rf['min_sinr']} dB SINR."
         if rf
         else f"{hw['aps']} APs planned without RF samples.",
         "Compare floor dimensions, wall losses and AP locations with a site survey.",
@@ -71,7 +71,7 @@ def findings(query):
     add(
         "resilience",
         2 if plan["links"] else 1,
-        f"One edge router at this site. {len([e for e in plan['links'] if query.site in (e['hub'], e['spoke'])])} modeled WAN paths.",
+        f"{hw['bom'][0]['qty']} edge router(s) at this site. {len([e for e in plan['links'] if query.site in (e['hub'], e['spoke'])])} modeled WAN paths.",
         "Decide how much downtime is acceptable during router or power failure.",
     )
     add(

@@ -42,6 +42,28 @@ class Project(Brief):
     sites: list[Office] = Field(min_length=1, max_length=12)
     vendor: Literal["Cisco", "Juniper"] = "Cisco"
     backup: bool = False
+    edge_pair: bool = False
+    dhcp_servers: list[Annotated[str, StringConstraints(max_length=15)]] = Field(
+        default_factory=list, max_length=2
+    )
+
+    @field_validator("dhcp_servers")
+    @classmethod
+    def relays(cls, values):
+        if values:
+            from ipaddress import IPv4Network
+
+            private = [IPv4Network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+            if len(set(values)) != 2 or not all(
+                any(IPv4Address(v) in net for net in private) for v in values
+            ):
+                raise ValueError("Supply two distinct private IPv4 DHCP servers or leave both blank.")
+        return values
+
+    ipv6: str = Field(default="", max_length=48)
+    reserved6: list[Annotated[str, StringConstraints(max_length=48)]] = Field(
+        default_factory=list, max_length=64
+    )
     dns: list[Annotated[str, StringConstraints(max_length=15)]] = Field(
         default_factory=list, max_length=4
     )

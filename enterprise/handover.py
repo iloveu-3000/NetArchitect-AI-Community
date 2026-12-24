@@ -32,6 +32,12 @@ def handover(item):
         scope,
         "Generic reference only. VPN and WAN require separate provisioning.",
         "DNS servers · " + dns,
+        "DHCP · "
+        + (
+            "Relay to " + ", ".join(doc["dhcp_servers"])
+            if doc.get("dhcp_servers")
+            else "Local pools on R1"
+        ),
     ]
     bom = [
         scope,
@@ -58,7 +64,37 @@ def handover(item):
             f"{name} · S{s['index']} · {s['block']} · {office['mbps']} Mbps",
             f"{hw['ports']} forecast ports · {hw['required']} W required with reserve",
         ]
+        if s.get("paired"):
+            lld.append(f"R2 Gi0/0 to SW{hw['count']} second uplink. R1 is preferred.")
+            if s.get("transit"):
+                lld.append(f"R1 and R2 Gi0/1 crosslink · {s['transit']} · primary on R1, backup on R2.")
+            tests.append(
+                [
+                    name,
+                    "HSRPv2 and upstream loss",
+                    "Test gateway takeover, routing and new lease availability independently",
+                    "",
+                    "Pending",
+                    "",
+                ]
+            )
+        if s.get("ipv6"):
+            lld.append(f"IPv6 reservation {s['ipv6']} · see ipv6.csv · no activation")
+            tests.append(
+                [
+                    name,
+                    "IPv6 policy",
+                    "Verify RA, DNS, ICMPv6, routing and guest isolation before use",
+                    "",
+                    "Pending",
+                    "",
+                ]
+            )
         for r in s["allocations"]:
+            if r.get("edges"):
+                lld.append(f"VLAN {r['vlan']} · R1 {r['edges'][0]} · R2 {r['edges'][1]}")
+            if v := r.get("v6"):
+                lld.append(f"VLAN {r['vlan']} · {v['prefix']} · {v['use']}")
             lld.append(
                 f"{r['department']} · VLAN {r['vlan']} · {r['subnet']} · gateway {r['first_usable']} · {r['zone']}"
             )
@@ -97,7 +133,7 @@ def handover(item):
                 [name, "Wi-Fi validation", "Survey and roaming targets signed off", "", "Pending", ""]
             )
         bom.extend(f"{name} · {r['qty']} × {r['item']} · SGD {r['total']:,.2f}" for r in hw["bom"])
-    if doc["backup"]:
+    if plan["links"] and (doc["backup"] or doc.get("edge_pair")):
         tests.append(
             [
                 "WAN",
