@@ -1,0 +1,31 @@
+.ent .topology {
+  margin: 16px 0 32px;
+  min-width: 0;
+}
+.ent .routebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  background: #103940;
+  color: #f6fffe;
+  border-radius: 12px 12px 0 0;
+}
+.ent .routebar span {
+  color: #a4ebdf;
+  font-size: 13px;
+}
+.ent .drawing {
+  overflow: auto;
+  border: 1px solid #c6dadd;
+  border-radius: 0 0 12px 12px;
+}
+.ent .drawing svg {
+  display: block;
+  min-width: 820px;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}

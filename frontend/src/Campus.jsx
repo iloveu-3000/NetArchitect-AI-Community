@@ -1,3 +1,4 @@
+import Topology from './Topology.jsx'
 import { useState } from 'react'
 
 export function SiteFabric({ doc, s, edit }) {
@@ -156,6 +157,7 @@ export function Connections({ site, Grid }) {
   if (!graph) return <p>Recalculate this historical revision to see the link schedule.</p>
   return (
     <>
+      <Topology site={site} />
       <h3>LAN link schedule</h3>
       <p>
         Access uplinks carry all planned VLANs. Verify port names and optics with the vendor. Redundant switch

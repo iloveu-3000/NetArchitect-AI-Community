@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Added draggable LAN diagrams, failure scenarios, port details, VLAN counts and export to SVG or editable draw.io XML. Diagram positions last for the current view.
+- The browser test now parses both downloads and checks a gateway path after loss of a core switch.
+
 ## 0.3.0
 
 - Added campus and collapsed-core layouts alongside the original branch layout. Per-site port schedules and physical path checks cover each interconnect and upstream switch.

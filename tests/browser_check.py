@@ -119,6 +119,22 @@ with sync_playwright() as p:
         click("Calculate design")
         click("Topology")
         expect(page.get_by_role("heading", name="LAN link schedule")).to_be_visible()
+        import xml.etree.ElementTree as ET
+
+        page.get_by_label("Failure scenario").select_option(label="Device C1 offline")
+        expect(page.locator(".routebar")).to_contain_text("R2")
+        page.get_by_label("VLAN membership").select_option(index=1)
+        for label in ("Save SVG", "Save draw.io"):
+            with page.expect_download() as image:
+                click(label)
+            root = ET.parse(image.value.path()).getroot()
+            assert (
+                root.tag.endswith("svg")
+                if "SVG" in label
+                else root.tag == "mxfile" and len(root.findall(".//mxCell")) > 8
+            )
+        page.locator(".topology").screenshot(path="artifacts/topology.png")
+        click("Reset diagram")
         print("Campus", page.locator(".estats").inner_text())
         print("errors", errors)
         assert not errors
