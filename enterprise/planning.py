@@ -7,7 +7,7 @@ from math import ceil, sqrt
 from designer.advisor import advise
 from designer.planning import design, network
 from designer.render import internal_dns
-from enterprise import audit, backbone, catalogue, fabric, physical, supply, switches
+from enterprise import audit, backbone, catalogue, fabric, physical, radio, supply, switches
 from planner.vlsm import _unallocated
 
 CATALOG = {
@@ -127,7 +127,11 @@ def plan_project(project):
         need = ceil(office.length * office.width / office.area_per_ap)
         if need > 100:
             raise ValueError("Split large floor areas into zones of at most 100 APs.")
-        office.min_aps = max(office.min_aps, need)
+        office.min_aps = max(office.min_aps, need, radio.load(office)["needed"])
+        if office.min_aps > 100:
+            raise ValueError(
+                "Wireless traffic requires more than 100 APs. Divide this site into smaller zones."
+            )
     # Every branch tunnel ends at the first site, so its router carries their combined traffic.
     hub, branches = project.sites[0], sum(s.mbps for s in project.sites[1:])
     sized.sites[0].mbps = min(1000, max(hub.mbps, branches))
@@ -215,6 +219,11 @@ def plan_project(project):
         if hw["aps"] > 100:
             raise ValueError("Split the office into zones of up to 100 APs.")
         physical.build(site, office, result)
+        site["traffic"] = radio.load(office)
+        if site["traffic"]["peak"] > office.mbps:
+            result["warnings"].append(
+                f"{office.name} · Peak wireless demand exceeds WAN bandwidth if all traffic leaves the site. Check local traffic and concurrency."
+            )
         site["capacity"] = dict(
             area=ceil(office.length * office.width / office.area_per_ap),
             density=ceil(hw["wifi"] / sized.catalog.clients_per_ap),

@@ -27,9 +27,17 @@ class Physical(Form):
     noise: int = Field(default=-92, ge=-110, le=-60)
     min_sinr: int = Field(default=20, ge=5, le=45)
     channels: list[int] = Field(default_factory=list, max_length=16)
+    offset_db: float = Field(default=0, ge=-15, le=15)
+    active_percent: int = Field(default=50, ge=1, le=100)
+    client_mbps: float = Field(default=0, ge=0, le=1000)
+    ap_goodput: int = Field(default=0, ge=0, le=1000)
     walls: list[Wall] = Field(default_factory=list, max_length=16)
 
     def check_bounds(self, length, width):
+        if bool(self.client_mbps) != bool(self.ap_goodput):
+            raise ValueError("Enter both peak client Mbps and tested AP goodput, or leave both at zero.")
+        if self.client_mbps > self.ap_goodput:
+            raise ValueError("A single client needs more bandwidth than the tested AP goodput.")
         allowed = CHANNELS[self.band]
         if len(set(self.channels)) != len(self.channels) or not set(self.channels).issubset(allowed):
             raise ValueError(f"Choose distinct 20 MHz candidates for {self.band} GHz from {allowed}.")
@@ -59,7 +67,7 @@ def intersects(x, y, dx, dy, w):
 def signal(ap, x, y, rules, at_one):
     dx, dy = x - ap["x"], y - ap["y"]
     distance = max(1, hypot(dx, dy))
-    estimate = at_one - 10 * rules.exponent * log10(distance)
+    estimate = at_one + rules.offset_db - 10 * rules.exponent * log10(distance)
     for wall in rules.walls:
         if intersects(ap["x"], ap["y"], dx, dy, wall):
             estimate -= wall.loss
@@ -81,11 +89,13 @@ def channel_plan(points, rules, at_one):
     return assigned
 
 
-def predict(points, office):
+def predict(points, office, coarse=False):
     if not points:
         return None
     rules = office.physical
     nx, ny = min(40, office.length * 2), min(32, office.width * 2)
+    if coarse:
+        nx, ny = min(12, nx), min(10, ny)
     at_one = rules.eirp - (32.45 + 20 * log10(float(rules.band)))
     channels = channel_plan(points, rules, at_one)
     noise = 10 ** (rules.noise / 10)
@@ -116,6 +126,7 @@ def predict(points, office):
         return round(100 * n / (nx * ny), 1)
 
     return dict(
+        offset_db=rules.offset_db,
         coverage=pct(covered),
         cells=grid,
         target=rules.threshold,

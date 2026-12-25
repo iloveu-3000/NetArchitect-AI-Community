@@ -1057,15 +1057,23 @@ function Design({ doc, plan, place, busy, cfg, user }) {
               {hw.aps} planned APs
             </h2>
             <p>
-              Take the largest requirement from client density ({site.capacity.density}), floor area (
+              Size APs for the largest of peak traffic, client density ({site.capacity.density}), floor area (
               {site.capacity.area}) and minimum APs ({off.min_aps || 0}). Verify with a site survey.
             </p>
+            {site.traffic?.per_ap > 0 && (
+              <p>
+                Throughput requires at least {site.traffic.needed} APs · {site.traffic.active} concurrent
+                clients, {site.traffic.peak} Mbps peak at {site.traffic.per_ap} Mbps per AP. Verify measured
+                cell capacity and backhaul.
+              </p>
+            )}
             {site.rack ? (
               <Floor
                 key={which}
                 {...{ site, busy, images, attach }}
                 office={off}
                 apply={(changes) => place(which, changes)}
+                suggest={() => request('/placement', { project: doc, site: which + 1 })}
               />
             ) : (
               <p>Recalculate in Requirements for floor tools.</p>

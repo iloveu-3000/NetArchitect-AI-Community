@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from designer import records
 from designer.models import Catalog
-from enterprise import __version__, advisor, catalogue, feed, field, supply, team
+from enterprise import __version__, advisor, catalogue, feed, field, radio, supply, team
 from enterprise.access import credentials, invoke, login, logout
 from enterprise.coach import Question, explain
 from enterprise.delivery import customer_file
@@ -234,6 +234,13 @@ def create_app(file=None, web=WEB):
             raise HTTPException(502, str(error)) from None
         finally:
             CLOUD.release()
+
+    @app.post("/api/placement")
+    def placement(query: radio.Study):
+        if query.site > len(query.project.sites):
+            raise HTTPException(422, "Choose an existing site.")
+        plan = preview(query.project)
+        return invoke(radio.study, plan["sites"][query.site - 1], query.project.sites[query.site - 1])
 
     @app.post("/api/field")
     def field_check(submission: field.Submission):

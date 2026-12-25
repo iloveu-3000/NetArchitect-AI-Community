@@ -79,6 +79,8 @@ with sync_playwright() as p:
             click(tab)
             expect(page.get_by_text(term, exact=False).first).to_be_visible()
         click("Wi-Fi")
+        click("Suggest an AP move")
+        expect(page.get_by_text("moves ·", exact=False).first).to_be_visible(timeout=15000)
         page.get_by_label("Coverage map").select_option("sinr")
         page.get_by_text("20 MHz channel plan", exact=False).first.click()
         page.get_by_label("Coverage map").evaluate("e => e.scrollIntoView({block:'start'})")

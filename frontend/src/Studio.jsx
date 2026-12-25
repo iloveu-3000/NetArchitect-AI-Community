@@ -10,6 +10,10 @@ const defaults = {
   band: '5',
   eirp: 17,
   exponent: 3,
+  offset_db: 0,
+  active_percent: 50,
+  client_mbps: 0,
+  ap_goodput: 0,
   threshold: -67,
   channels: [],
   noise: -92,
@@ -260,6 +264,10 @@ export function SiteSettings({ office, edit }) {
           ['noise', 'Noise floor · dBm'],
           ['min_sinr', 'Minimum SINR · dB'],
           ['exponent', 'Path loss exponent'],
+          ['offset_db', 'Survey correction · dB'],
+          ['active_percent', 'Concurrent clients · %'],
+          ['client_mbps', 'Peak Mbps per active client'],
+          ['ap_goodput', 'Tested Mbps per AP'],
           ['rack_u', 'Rack size · U'],
           ['drop', 'Vertical drop · m'],
         ].map(([key, label]) => (
@@ -290,8 +298,9 @@ export function SiteSettings({ office, edit }) {
         </label>
       </div>
       <p>
-        Add a floor image and trace walls in Design → Wi-Fi. Rack and wall coordinates use the entire
-        rectangle.
+        For load sizing, enter both client Mbps and measured AP goodput. A survey correction of 0 leaves the
+        prediction unchanged. Use an independently measured offset for calibration. Add a floor image and
+        trace walls in Design → Wi-Fi. Rack and wall coordinates use the entire rectangle.
       </p>
       <button
         onClick={() =>
@@ -307,7 +316,19 @@ export function SiteSettings({ office, edit }) {
   )
 }
 
-export function Floor({ site, office, apply, busy, images, attach }) {
+export function Floor({ site, office, apply, busy, images, attach, suggest }) {
+  const [proposal, update] = useState(null),
+    [working, calculating] = useState(false)
+  async function search() {
+    calculating(true)
+    try {
+      update({ site, ...(await suggest()) })
+    } catch (e) {
+      warn(e.message)
+    } finally {
+      calculating(false)
+    }
+  }
   const [quality, layer] = useState(false)
   const [tool, select] = useState('ap'),
     [ap, pick] = useState(1),
@@ -358,6 +379,43 @@ export function Floor({ site, office, apply, busy, images, attach }) {
   if (!rf) return <p>Add length and width in Requirements → Floor area to enable the coverage model.</p>
   return (
     <div className="studio">
+      {site.floor.length <= 12 && (
+        <>
+          <div className="erow">
+            <button disabled={working || busy} onClick={search}>
+              {working ? 'Comparing placements…' : 'Suggest an AP move'}
+            </button>
+            {proposal?.site === site && (
+              <span role="status">
+                Compared {proposal.tested} moves · {proposal.before}% → {proposal.after}% joint coverage
+              </span>
+            )}
+          </div>
+          {proposal?.site === site &&
+            (proposal.move ? (
+              <p>
+                AP {proposal.move.ap} to ({proposal.move.x}, {proposal.move.y}) m · estimated cable{' '}
+                {proposal.move.cable_m} m · dual coverage {proposal.before_overlap}% →{' '}
+                {proposal.after_overlap}%. Check mounting and obstructions first.{' '}
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    apply({
+                      positions: {
+                        ...office.positions,
+                        [proposal.move.ap]: [proposal.move.x, proposal.move.y],
+                      },
+                    })
+                  }
+                >
+                  Apply suggested position
+                </button>
+              </p>
+            ) : (
+              <p>No shortlisted move improved the full grid. Try another layout or a higher AP minimum.</p>
+            ))}
+        </>
+      )}
       {rf.channels && (
         <>
           <div className="efields">

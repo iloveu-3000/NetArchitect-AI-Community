@@ -64,6 +64,11 @@ def handover(item):
             f"{name} · S{s['index']} · {s['block']} · {office['mbps']} Mbps",
             f"{hw['ports']} forecast ports · {hw['required']} W required with reserve",
         ]
+        if s.get("traffic", {}).get("per_ap"):
+            t = s["traffic"]
+            lld.append(
+                f"Wireless load · {t['active']} clients · {t['peak']} Mbps aggregate · {t['per_ap']} Mbps per AP · {t['needed']} AP minimum from traffic."
+            )
         if s.get("paired"):
             lld.append(
                 "Use interconnects.csv for both routed edge trunks."

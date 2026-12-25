@@ -10,6 +10,12 @@
 
 Import [the campus example](examples/campus.json) under **Brief → Open a saved design**. Check the per-site architecture and searchable hardware catalogue in Requirements. Calculate and open **Design → Topology** for the port map and single-failure analysis. The [campus guide](docs/campus.md) explains limits, assumptions and manufacturer sources.
 
+![Fictional campus after a core switch failure](docs/topology.png)
+
+Under **Design → Topology**, trace an access switch, remove a device or link, and download an SVG or editable draw.io diagram. Dragged positions last for this view. VLAN counts include AP trunks carrying the WLAN. Green paths show a possible physical route after convergence.
+
+For **Wi-Fi**, enter both tested per-AP goodput and peak client Mbps to size by load. Enter a survey correction only if derived from comparable measurements. **Suggest an AP move** checks nearby positions for up to 12 APs, evaluates up to six finalists on the full sample grid and offers a move only if joint coverage improves without reducing signal coverage. Review the mounting location, cable run and overlap before applying. Verify improvements with independent measurements.
+
 ## Start in Docker
 
 Install Docker with Compose v2. From a terminal run

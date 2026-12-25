@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Added wireless throughput sizing, survey correction and an optional placement search. Compare a suggested AP move before recalculating the design.
+
 ## 0.4.0
 
 - Added draggable LAN diagrams, failure scenarios, port details, VLAN counts and export to SVG or editable draw.io XML. Diagram positions last for the current view.
