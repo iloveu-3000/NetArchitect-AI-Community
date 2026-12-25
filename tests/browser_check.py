@@ -120,13 +120,15 @@ with sync_playwright() as p:
         page.get_by_label("I checked all sites").check()
         click("Calculate design")
         click("Virtual lab")
-        expect(page.get_by_text("Model checks complete",exact=False).first).to_be_visible()
+        expect(page.get_by_text("Model checks complete", exact=False).first).to_be_visible()
         with page.expect_download() as report:
             click("Save validation report")
-        model=json.loads(report.value.path().read_bytes())
-        assert model["counts"]["Pass"]>15 and not model["blockers"] and not model["imported_lab"]
-        page.get_by_label("Import router lab report").set_input_files(dict(name="lab.json",mimeType="application/json",buffer=b"{}"))
-        expect(page.get_by_text("Choose the report for this design",exact=False)).to_be_visible()
+        model = json.loads(report.value.path().read_bytes())
+        assert model["counts"]["Pass"] > 15 and not model["blockers"] and not model["imported_lab"]
+        page.get_by_label("Import router lab report").set_input_files(
+            dict(name="lab.json", mimeType="application/json", buffer=b"{}")
+        )
+        expect(page.get_by_text("Choose the report for this design", exact=False)).to_be_visible()
         click("Topology")
         expect(page.get_by_role("heading", name="LAN link schedule")).to_be_visible()
         import xml.etree.ElementTree as ET

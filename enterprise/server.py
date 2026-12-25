@@ -5,7 +5,7 @@ import os
 from base64 import b64encode
 from contextlib import asynccontextmanager
 from pathlib import Path
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -87,6 +87,8 @@ def decide(db, user, pid, number, payload):
 def create_app(file=None, web=WEB):
     restricted = False
     team_only = os.getenv("NA_TEAM") == "1"
+    planning_slots = BoundedSemaphore(4)
+    signin_slots = BoundedSemaphore(2)
     port = os.getenv("NA_PORT", "8060")
 
     @asynccontextmanager
@@ -142,12 +144,32 @@ def create_app(file=None, web=WEB):
                 and request.headers.get("content-type", "").split(";")[0] != "application/json"
             ):
                 return JSONResponse({"detail": "Expected JSON."}, 415)
-        response = await call_next(request)
+        gate = (
+            signin_slots
+            if request.url.path == "/api/login"
+            else planning_slots
+            if request.method == "POST"
+            else None
+        )
+        if gate and not gate.acquire(blocking=False):
+            return JSONResponse(
+                {"detail": "The local planner is busy. Try again shortly."},
+                429,
+                headers={"Retry-After": "2", "Cache-Control": "no-store"},
+            )
+        try:
+            response = await call_next(request)
+        finally:
+            if gate:
+                gate.release()
         response.headers.update(
             {
                 "Referrer-Policy": "no-referrer",
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "DENY",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
                 "Content-Security-Policy": "default-src 'self'; "
                 "img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
             }

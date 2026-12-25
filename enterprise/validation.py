@@ -148,7 +148,7 @@ def simulate(doc, plan):
                 if a["infra"]:
                     continue
                 pool = a["dhcp"]
-                if pool["dynamic_clients"]:
+                if pool["dhcp_start"]:
                     if site["relays"]:
                         add(
                             scope,

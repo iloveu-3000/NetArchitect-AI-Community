@@ -21,6 +21,14 @@ python -m labs.failover --project ../project.json --branch 2 --report ../lab-2.j
 
 Select the same branch and import its report under Virtual lab. Repeat for each branch. A report match checks consistency, not authenticity. BIRD tests both IP families. The optional FRRouting image tests IPv4 routing and direct IPv6 peers. The exercise uses planned transit addresses and costs. VLAN, DHCP, ACL and NAT behavior are outside the packet test. Keep reports private.
 
+### Independent checks and limits
+
+Use `python -m enterprise.scenarios 98 ../office.json` to generate a fictional project for import. Numbers 1–20 are small offices, 21–40 regional offices, 41–55 branch networks, 56–65 schools, 66–75 hotels, 76–85 warehouses, 86–90 clinics and 91–100 campuses. These inventories are test cases, not evidence of adoption or regulatory approval.
+
+A tagged trunk exercise works for any valid site. Build the same lab image, then run `python -m labs.vlan --project ../project.json --site 1 --report ../vlan-1.json`. It tests a synthetic endpoint on each VLAN and one gateway withdrawal and recovery. It does not execute vendor switch commands.
+
+For a repeatable performance check run `python -m enterprise.endurance --runs 1000`. Add `--web` to exercise a local guest test instance on port 8060, or `--hours 24` for paced testing over a day on a machine that stays awake. Keep outputs private. The capacity fixture exercises 12 sites, 384 departments and 4,608 wired clients. It does not cover every possible combination of wireless and physical options.
+
 ## Plan a campus
 
 Import [the campus example](examples/campus.json) under **Brief → Open a saved design**. Check the per-site architecture and searchable hardware catalogue in Requirements. Calculate and open **Design → Topology** for the port map and single-failure analysis. The [campus guide](docs/campus.md) explains limits, assumptions and manufacturer sources.

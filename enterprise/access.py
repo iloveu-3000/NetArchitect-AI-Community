@@ -1,5 +1,7 @@
 """Do not include credentials or submitted request bodies in error responses."""
 
+import re
+
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer
 from starlette.concurrency import run_in_threadpool
@@ -32,6 +34,10 @@ async def login(request: Request):
         for key, limit in [("name", 32), ("password", 128)]
     ):
         raise HTTPException(400, "Check the username and passphrase.")
+    if set(data) - {"name", "password", "code"} or not re.fullmatch(
+        r"[a-z][a-z0-9_-]{2,31}", data["name"]
+    ):
+        raise HTTPException(400, "Check the account name and fields.")
     code = data.get("code", "")
     if not isinstance(code, str) or len(code) > 6:
         raise HTTPException(400, "Check your authenticator code.")

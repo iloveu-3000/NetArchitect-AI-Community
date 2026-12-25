@@ -1,5 +1,9 @@
 # Changelog
 
+## Validation suite
+
+- Added 100 fictional office inventories, nine rejection cases and independent arithmetic checks. Repeatable generated tests cover 10,000 distinct address demands and additional lease and power boundaries.
+
 ## 1.0.0-rc.2
 
 - Added per-project model checks for generated access trunks, ports, guest IPv4 rules, addressing, DHCP, WAN advertisements and alternate paths. Hard limits now appear in the audit counter.

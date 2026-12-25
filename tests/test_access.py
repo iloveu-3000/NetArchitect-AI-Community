@@ -279,3 +279,26 @@ def test_preserve_history_and_refresh_proposals(tmp_path):
             assert proposal(previous + 1).status_code == 200
         assert proposal(2).status_code == 409
         assert "planner_version" not in c.get(path + "1", headers=actor).json()["output"]
+
+
+def test_controls(tmp_path):
+    with TestClient(server.create_app(tmp_path / "gate.db")) as c:
+        res = c.get("/api/start")
+        assert res.headers["cache-control"] == "no-store" and res.headers["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in res.headers["content-security-policy"]
+        assert (
+            c.post(
+                "/api/preview", content=b"x" * 1000001, headers={"Content-Type": "application/json"}
+            ).status_code
+            == 413
+        )
+        assert (
+            c.post("/api/preview", content="{}", headers={"Content-Type": "text/plain"}).status_code
+            == 415
+        )
+        payload = {"name": "fixture", "password": secrets.token_urlsafe(26)}
+        for _ in range(5):
+            resp = c.post("/api/login", json=payload)
+            assert resp.status_code == 401 and payload["password"] not in resp.text
+        assert c.post("/api/login", json=payload).status_code == 429
+        assert c.post("/api/login", json={**payload, "role": "engineer"}).status_code == 400

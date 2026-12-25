@@ -57,6 +57,12 @@ export default function Validation({ plan, doc, Grid }) {
         </button>
         <button onClick={() => download(doc, 'project.json')}>Save private project JSON</button>
       </div>
+      {!blocked && <details>
+        <summary>Test VLAN tags on a virtual trunk · any office</summary>
+        <p>With Docker and the Python dependencies installed, save your private project one folder above the source. Run these commands from the source folder. Replace site 1 with the office number you want to test.</p>
+        <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{'docker build -t na-community-bird:local labs\npython -m labs.vlan --project ../project.json --site 1 --report ../vlan-1.json'}</pre>
+        <p>Open the separate JSON report to review each tagged gateway probe and one gateway outage and recovery. This Linux test does not run switch firmware or a DHCP server.</p>
+      </details>}
       {model.lab_branches.length > 0 && !blocked ? (
         <details open>
           <summary>Optional packet test · BIRD or FRRouting</summary>
@@ -119,7 +125,7 @@ export default function Validation({ plan, doc, Grid }) {
         </details>
       ) : (
         <p>
-          Packet lab requires paired routers, two or more sites, IPv6 and no blockers. Field evidence pending.
+          WAN packet lab requires paired routers, two or more sites, IPv6 and no blockers. Field evidence pending.
         </p>
       )}
       <div className="erow enav">
