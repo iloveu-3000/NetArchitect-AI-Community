@@ -168,6 +168,7 @@ def create_app(file=None, web=WEB):
     @app.get("/api/start")
     def start():
         return dict(
+            version=__version__,
             team=team_only,
             restricted=restricted,
             models=catalogue.INVENTORY,
@@ -346,8 +347,16 @@ def create_app(file=None, web=WEB):
     @app.get("/api/projects/{pid}/{number}/export")
     def export(pid: int, number: int, customer: bool = False, user=Depends(credentials)):
         record = read(pid, number, user)
-        if customer and compute(Project.model_validate(record["payload"]))["errors"]:
-            raise HTTPException(409, "Recheck this revision and the supplier expiry before export.")
+        if customer:
+            if record["output"].get("planner_version") != __version__:
+                raise HTTPException(
+                    409, "Recalculate this historical plan as a new revision before issuing a proposal."
+                )
+            if any(row["number"] > number for row in record["history"]):
+                raise HTTPException(409, "Open the latest revision before issuing a proposal.")
+            refreshed = compute(Project.model_validate(record["payload"]))
+            if refreshed["errors"] or json.loads(json.dumps(refreshed)) != record["output"]:
+                raise HTTPException(409, "Recheck this revision and the supplier expiry before export.")
         return pack(record, customer)
 
     @app.post("/api/draft")

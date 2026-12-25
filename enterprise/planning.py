@@ -7,7 +7,7 @@ from math import ceil, sqrt
 from designer.advisor import advise
 from designer.planning import design, network
 from designer.render import internal_dns
-from enterprise import audit, backbone, catalogue, fabric, physical, radio, supply, switches
+from enterprise import __version__, audit, backbone, catalogue, fabric, physical, radio, supply, switches
 from planner.vlsm import _unallocated
 
 CATALOG = {
@@ -304,6 +304,7 @@ def plan_project(project):
         if result["links"]
         else "No inter-site tunnel"
     )
+    result["planner_version"] = __version__
     result["advice"] = advise(project, result["sites"], result["summary"])
     result["audit"] = audit.inspect(result, project)
     for s in result["sites"]:

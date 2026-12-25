@@ -1185,6 +1185,8 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
   const [note, write] = useState('')
   const engineer = user?.role === 'engineer',
     status = record?.status
+  const historical = record && record.output.planner_version !== cfg.version
+  const superseded = record && record.history.some((r) => r.number > record.number)
   const commands = reviewActions(user?.role, status, record?.author === user?.name)
   return (
     <>
@@ -1203,6 +1205,16 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
             ? 'Project ' + record.project_id + ' · R' + record.number + ' · ' + status
             : 'Unsaved draft'}
         </h2>
+        {superseded ? (
+          <p className="eerror">Historical revision. Open the latest revision below for a new proposal.</p>
+        ) : (
+          historical && (
+            <p className="eerror">
+              This design uses a previous planner. Open Requirements, check the inputs and calculate again.
+              Save a new revision before issuing a proposal. Return or withdraw a pending review first.
+            </p>
+          )
+        )}
         {plan.errors.map((e) => (
           <p className="eerror" key={e}>
             {e}
@@ -1216,7 +1228,10 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
             <Download />
             Download {record ? 'revision' : 'draft'} ZIP
           </button>
-          <button disabled={busy || !!plan.errors.length} onClick={() => exportPack(true)}>
+          <button
+            disabled={busy || !!plan.errors.length || historical || superseded}
+            onClick={() => exportPack(true)}
+          >
             <Download />
             Customer proposal
           </button>
@@ -1464,7 +1479,8 @@ export default function Enterprise() {
         dns: (doc.dns || []).filter(Boolean),
       }
       const result = await request('/preview', draft)
-      if (!record || record.payload.edition !== 4) revision(null)
+      if (!record || record.payload.edition !== 4 || record.output.planner_version !== result.planner_version)
+        revision(null)
       update(draft)
       show(result)
       go(2)
@@ -1742,7 +1758,8 @@ export default function Enterprise() {
         )}
         <footer>
           <ShieldCheck size={16} />
-          Local planning · Check drafts on the target platform. This tool makes no device changes.
+          Community {cfg.version} · Local planning · Check drafts on the target platform. This tool makes no
+          device changes.
         </footer>
       </div>
     </div>

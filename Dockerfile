@@ -16,7 +16,7 @@ COPY --from=web /web/dist frontend/dist
 COPY planner planner
 COPY designer designer
 COPY enterprise enterprise
-COPY examples/office-inventory.csv examples/
+COPY examples/office-inventory.csv examples/campus.json examples/
 COPY LICENSE ./
 RUN mkdir -p /app/data && chown 10001:10001 /app/data
 USER 10001:10001

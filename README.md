@@ -6,7 +6,7 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
-**Pilot stage.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+**1.0.0-rc.1 · Candidate for controlled pilots.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
 
 ## Plan a campus
 
@@ -26,13 +26,19 @@ The same tab generates a whole-project request. Keep every item and quantity unc
 
 ## Start in Docker
 
-Install Docker with Compose v2. From a terminal run
+Install Docker with Compose v2. On Windows, start Docker Desktop with Linux containers. Extract the Community ZIP into its own folder. For a new installation double-click `Start-NetArchitect.cmd`. It builds the local app, runs a self-check with temporary fictional data and displays the browser address.
+
+**Upgrading an existing installation?** First [back up and verify recovery](docs/operations.md). Keep the same Compose project name and data volume. Launching from a differently named folder may create a separate empty library. Keep historical records private. To prepare a new proposal, open the latest saved revision, check Requirements, recalculate and save a new revision.
+
+For a terminal installation run
 
 ```sh
 git clone https://github.com/iloveu-3000/NetArchitect-AI-Community.git
 cd NetArchitect-AI-Community
 docker compose up -d --build --wait
 ```
+
+Run `docker compose exec -T planner python -m enterprise.doctor --web` to check the installed software. The command uses only a temporary database. It does not read your library, contact providers or validate physical devices. For native command-line installations use `python -m enterprise.doctor`.
 
 Open [http://127.0.0.1:8060](http://127.0.0.1:8060/). The first build downloads dependencies. The app binds to your own computer. Stop it with `docker compose down`. Keep the named volume if you have saved projects.
 

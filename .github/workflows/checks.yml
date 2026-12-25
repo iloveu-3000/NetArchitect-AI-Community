@@ -18,6 +18,7 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip check
       - run: python -m pytest -q
+      - run: python -m enterprise.doctor
       - run: python -m enterprise.cli examples/meridian-studio.json --reviewed --out out
       - run: python -m enterprise.cli examples/paired-office.json --reviewed --out out-pair
   dashboard:
@@ -49,6 +50,7 @@ jobs:
           persist-credentials: false
       - run: docker compose up -d --build --wait
       - run: curl -fsS http://127.0.0.1:8060/health
+      - run: docker compose exec -T planner python -m enterprise.doctor --web
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"

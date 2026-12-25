@@ -2,6 +2,7 @@
 !requirements.txt
 !examples/
 !examples/office-inventory.csv
+!examples/campus.json
 !enterprise/
 !enterprise/*.py
 !enterprise/example.txt

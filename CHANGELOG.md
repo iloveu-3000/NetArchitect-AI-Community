@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-rc.1
+
+- Added a Windows launcher and a local self-check for the dashboard, example plan, physical paths, project assignments, private and customer exports, unfilled evidence and encrypted recovery.
+- Stored the planner version with new calculations. Before issuing a new customer proposal from a saved project, open the latest revision, recalculate older plans and resolve changes. Historical engineering archives remain available.
+- Candidate for controlled evaluation. Physical vendor equipment, field surveys, supplier records and customer acceptance still require independent evidence. See the [pilot guide](docs/pilot.md).
+
 ## 0.9.0
 
 - Added a pilot report on saved revisions. It checks recalculation, revision currency, independent approval, named equipment, field outcomes and the entire supplier request, including tax, stock and expiry.

@@ -248,3 +248,34 @@ def test_complete_pilot_with_synthetic_records(tmp_path):
         )
         old = check(quote()).json()
         assert not old["current"] and old["status"] == "Follow up"
+
+
+def test_preserve_history_and_refresh_proposals(tmp_path):
+    from enterprise.models import Revision
+    from enterprise.planning import plan_project
+
+    with TestClient(server.create_app(tmp_path / "historical.db")) as c:
+        actor = identity(c, "author")
+        rev = Revision.model_validate(project())
+        output = plan_project(rev.project)
+        output.pop("planner_version")
+        records.save(c.app.state.control_engine, rev, output, "author")
+        path = "/api/projects/1/"
+
+        def proposal(n):
+            return c.get(path + str(n) + "/export?customer=true", headers=actor)
+
+        assert c.get(path + "1/export", headers=actor).status_code == 200
+        assert proposal(1).status_code == 409
+        for previous in (1, 2):
+            assert (
+                c.post(
+                    "/api/projects",
+                    headers=actor,
+                    json={**project(), "previous": previous, "project_id": 1},
+                ).status_code
+                == 201
+            )
+            assert proposal(previous + 1).status_code == 200
+        assert proposal(2).status_code == 409
+        assert "planner_version" not in c.get(path + "1", headers=actor).json()["output"]
