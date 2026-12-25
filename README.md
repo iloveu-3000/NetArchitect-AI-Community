@@ -120,7 +120,7 @@ docker compose exec planner python -m enterprise.accounts engineer planner1
 docker compose exec planner python -m enterprise.accounts reviewer reviewer1
 ```
 
-Sign in as the engineer, save the project and submit it. A reviewer can compare revisions, comment, return or approve a design. Approval records a design decision. It does not authorize installation. All accounts on one installation share a project library. Read the [security and backup guidance](SECURITY.md).
+Sign in as the engineer, save the project and submit it. A reviewer can compare revisions, comment, return or approve a design. Approval records a design decision. It does not authorize installation. By default signed-in accounts share a library. For individual assignments, use the persistent project restriction option. See [project access, authenticator enrollment and encrypted recovery](docs/operations.md) and [security guidance](SECURITY.md).
 
 ## Optional AI and privacy
 

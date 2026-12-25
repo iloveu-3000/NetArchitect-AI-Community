@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Added persistent per-project membership, operator grants, revocation and authenticator codes. Back up before enabling membership. Existing projects initially have no assignments.
+- Added encrypted, size-limited database snapshots. Restore checks integrity and creates a new file without live sessions. Keep the key separate. The working database and exports still need encrypted storage.
+
 ## 0.7.0
 
 - Reserved and audited /127s for the routed edge crosslinks. BIRD checks IPv4 and IPv6 gateway-to-gateway reachability over both paths during link withdrawal and recovery. The optional JSON report records successful probes and verification durations.

@@ -5,6 +5,7 @@ services:
       - "127.0.0.1:8060:8060"
     environment:
       NA_TEAM: "${NA_TEAM:-0}"
+      NA_PROJECT_ACL: "${NA_PROJECT_ACL:-0}"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

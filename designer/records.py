@@ -27,6 +27,13 @@ projects = Table(
     Column("id", Integer, primary_key=True),
     Column("latest", Integer, nullable=False),
 )
+members = Table(
+    "design_members",
+    schema,
+    Column("project_id", Integer, primary_key=True),
+    Column("account", String(32), primary_key=True),
+)
+settings = Table("design_settings", schema, Column("flag", String(32), primary_key=True))
 versions = Table(
     "design_revisions",
     schema,
@@ -68,13 +75,15 @@ def log(db, pid, number, who, status, note):
     )
 
 
-def save(engine, request, plan, actor="local"):
+def save(engine, request, plan, actor="local", restricted=False):
     pid, previous, doc = request.project_id, request.previous, request.project
     with engine.begin() as db:
         if pid is None:
             if previous:
                 raise Rule(409, "A new project starts at revision 1.")
             pid = db.execute(insert(projects).values(latest=1)).inserted_primary_key[0]
+            if restricted:
+                db.execute(insert(members).values(project_id=pid, account=actor))
         else:
             blocked = select(versions.c.project_id).where(
                 match(versions, pid, previous), versions.c.status.in_(["IN REVIEW", "RUNNING"])
@@ -104,9 +113,13 @@ def save(engine, request, plan, actor="local"):
     return read(engine, pid, number)
 
 
-def listing(engine, pid=None):
+def listing(engine, pid=None, actor=None):
     v = versions.c
     query = select(v.project_id, v.number, v.created, v.name, v.customer, v.summary, v.status)
+    if actor is not None:
+        query = query.where(
+            v.project_id.in_(select(members.c.project_id).where(members.c.account == actor))
+        )
     if pid is None:
         query = query.join(projects, match(versions, projects.c.id, projects.c.latest))
     else:

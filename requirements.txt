@@ -5,3 +5,5 @@ SQLAlchemy>=2.0.40,<2.1
 argon2-cffi>=25.1,<26
 Jinja2>=3.1.6,<4
 PyYAML>=6.0.2,<7
+cryptography>=46.0.5,<60
+pyotp>=2.9,<3

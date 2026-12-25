@@ -1570,13 +1570,27 @@ export default function Enterprise() {
                     Passphrase
                     <input type="password" name="password" autoComplete="current-password" required />
                   </label>
+                  <label>
+                    Authenticator code if enrolled
+                    <input
+                      type="text"
+                      name="code"
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                    />
+                  </label>
                   <button className="ego" disabled={busy}>
                     Sign in
                   </button>
                 </form>
               ) : (
                 <>
-                  <p>Shared projects · Opening one replaces your current draft.</p>
+                  <p>
+                    {cfg.restricted ? 'Assigned projects' : 'Shared projects'} · Opening one replaces your
+                    current draft.
+                  </p>
                   {list.map((r) => (
                     <button className="elist" key={r.project_id} onClick={() => open(r)}>
                       {r.name} · R{r.number} · {r.status}

@@ -16,7 +16,18 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from designer import records
 from designer.models import Catalog
-from enterprise import __version__, advisor, catalogue, feed, field, procurement, radio, supply, team
+from enterprise import (
+    __version__,
+    advisor,
+    catalogue,
+    feed,
+    field,
+    members,
+    procurement,
+    radio,
+    supply,
+    team,
+)
 from enterprise.access import credentials, invoke, login, logout
 from enterprise.coach import Question, explain
 from enterprise.delivery import customer_file
@@ -73,12 +84,16 @@ def decide(db, user, pid, number, payload):
 
 
 def create_app(file=None, web=WEB):
+    restricted = False
     team_only = os.getenv("NA_TEAM") == "1"
     port = os.getenv("NA_PORT", "8060")
 
     @asynccontextmanager
     async def life(app):
+        nonlocal restricted, team_only
         engine = connect(file)
+        restricted = members.activate(engine, os.getenv("NA_PROJECT_ACL") == "1")
+        team_only = restricted or team_only
         app.state.control_engine = engine
         try:
             yield
@@ -153,6 +168,7 @@ def create_app(file=None, web=WEB):
     def start():
         return dict(
             team=team_only,
+            restricted=restricted,
             models=catalogue.INVENTORY,
             equipment=catalogue.Equipment(),
             profiles=supply.PROFILES,
@@ -261,23 +277,36 @@ def create_app(file=None, web=WEB):
         site = preview(doc.project)["sites"][doc.site - 1]
         return invoke(compare, site, doc.os, doc.text, doc.role)
 
+    def allowed(pid, user):
+        if restricted:
+            invoke(members.authorize, app.state.control_engine, pid, user["name"])
+
     @app.get("/api/projects")
     def projects(user=Depends(credentials)):
-        return records.listing(app.state.control_engine)
+        return records.listing(app.state.control_engine, actor=user["name"] if restricted else None)
 
     @app.post("/api/projects", status_code=201)
     def save(payload: Revision, user=Depends(credentials)):
         invoke(control.require, user, "engineer")
+        if payload.project_id is not None:
+            allowed(payload.project_id, user)
         return invoke(
-            records.save, app.state.control_engine, payload, preview(payload.project), user["name"]
+            records.save,
+            app.state.control_engine,
+            payload,
+            preview(payload.project),
+            user["name"],
+            restricted,
         )
 
     @app.get("/api/projects/{pid}/{number}")
     def read(pid: int, number: int, user=Depends(credentials)):
+        allowed(pid, user)
         return invoke(records.read, app.state.control_engine, pid, number)
 
     @app.post("/api/projects/{pid}/{number}/comments")
     def comment(pid: int, number: int, payload: team.Comment, user=Depends(credentials)):
+        allowed(pid, user)
         return invoke(team.comment, app.state.control_engine, user, pid, number, payload)
 
     @app.get("/api/projects/{pid}/{number}/changes")
@@ -288,6 +317,7 @@ def create_app(file=None, web=WEB):
 
     @app.post("/api/projects/{pid}/{number}/decision")
     def action(pid: int, number: int, payload: Review, user=Depends(credentials)):
+        allowed(pid, user)
         return invoke(decide, app.state.control_engine, user, pid, number, payload)
 
     def pack(item, customer=False):

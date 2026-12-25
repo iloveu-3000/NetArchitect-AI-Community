@@ -5,6 +5,7 @@ import secrets
 import time
 from pathlib import Path
 
+import pyotp
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from sqlalchemy import (
@@ -20,6 +21,7 @@ from sqlalchemy import (
     delete,
     insert,
     select,
+    update,
 )
 from sqlalchemy.exc import IntegrityError
 
@@ -30,6 +32,13 @@ accounts = Table(
     Column("name", String(32), primary_key=True),
     Column("role", String(16), nullable=False),
     Column("password", Text, nullable=False),
+)
+factors = Table(
+    "na_factors",
+    meta,
+    Column("name", String(32), primary_key=True),
+    Column("seed", String(64), nullable=False),
+    Column("last", Integer, nullable=False),
 )
 sessions = Table(
     "na_sessions",
@@ -90,7 +99,7 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def login(engine, name, password):
+def login(engine, name, password, code=""):
     now = time.time()
     with engine.connect() as db:
         blocked = db.execute(
@@ -105,15 +114,30 @@ def login(engine, name, password):
         hasher.verify(account["password"] if account else DUMMY, password)
     except VerifyMismatchError:
         account = None
-    if not account:
-        with engine.begin() as db:
-            audit(db, name, "LOGIN_FAILED")
-        raise Rule(401, "Incorrect account name or passphrase.")
     token = secrets.token_urlsafe(36)
     with engine.begin() as db:
         db.execute(delete(sessions).where(sessions.c.expires <= now))
-        db.execute(insert(sessions).values(digest=digest(token), name=name, expires=now + 1800))
-        audit(db, name, "LOGIN")
+        seed = db.scalar(select(factors.c.seed).where(factors.c.name == name)) if account else None
+        if seed:
+            slot = int(now) // 30
+            if not (
+                code.isascii()
+                and code.isdigit()
+                and len(code) == 6
+                and pyotp.TOTP(seed).verify(code, for_time=int(now))
+                and db.execute(
+                    update(factors).where(factors.c.name == name, factors.c.last < slot).values(last=slot)
+                ).rowcount
+                == 1
+            ):
+                account = None
+        if not account:
+            audit(db, name, "LOGIN_FAILED")
+        else:
+            db.execute(insert(sessions).values(digest=digest(token), name=name, expires=now + 1800))
+            audit(db, name, "LOGIN")
+    if not account:
+        raise Rule(401, "Check your account, passphrase and authenticator code.")
     return dict(name=name, role=account["role"], token=token, expires=now + 1800)
 
 

@@ -32,8 +32,11 @@ async def login(request: Request):
         for key, limit in [("name", 32), ("password", 128)]
     ):
         raise HTTPException(400, "Check the username and passphrase.")
+    code = data.get("code", "")
+    if not isinstance(code, str) or len(code) > 6:
+        raise HTTPException(400, "Check your authenticator code.")
     return await run_in_threadpool(
-        invoke, control.login, request.app.state.control_engine, data["name"], data["password"]
+        invoke, control.login, request.app.state.control_engine, data["name"], data["password"], code
     )
 
 
