@@ -12,7 +12,7 @@ For Docker Compose in PowerShell, after creating accounts as described in the [R
 $env:NA_PROJECT_ACL = "1"
 docker compose up -d --build --wait
 docker compose exec planner python -m enterprise.members list
-docker compose exec planner python -m enterprise.members grant 1 engineer1
+docker compose exec planner python -m enterprise.members grant 1 planner1
 docker compose exec planner python -m enterprise.members grant 1 reviewer1
 docker compose exec planner python -m enterprise.members revoke 1 reviewer1
 ```

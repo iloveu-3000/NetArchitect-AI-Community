@@ -24,6 +24,15 @@ class Switch(Form):
     available_poe_w: float | None = Field(ge=0, le=10000)
 
 
+class Hardware(Form):
+    group: str = Field(pattern=r"^S[0-9]+-(edge|ap|firewall|core|distribution)$")
+    expected_model: str = Field(max_length=70)
+    required: int = Field(ge=1, le=10000)
+    observed_model: str = Field(max_length=70)
+    observed_count: int | None = Field(ge=0, le=10000)
+    firmware: str = Field(max_length=70)
+
+
 class Reading(Form):
     site: int = Field(ge=1, le=12)
     x: float = Field(ge=0, le=500)
@@ -36,8 +45,9 @@ class Evidence(Form):
     measured_on: str = Field(max_length=10)
     witness_ref: str = Field(max_length=64)
     switches: list[Switch] = Field(max_length=96)
+    hardware: list[Hardware] = Field(default_factory=list, max_length=60)
     readings: list[Reading] = Field(max_length=2000)
-    tests: dict[str, Literal["pending", "pass", "fail"]] = Field(max_length=100)
+    tests: dict[str, Literal["pending", "pass", "fail"]] = Field(max_length=256)
     customer: Literal["pending", "accepted", "changes requested"]
     feedback: str = Field(max_length=1000)
 
@@ -53,6 +63,8 @@ def template(doc, plan):
     assignments = [(s["block"], s["hardware"]["model"], s["configs"]) for s in plan["sites"]]
     material = json.dumps([__version__, normalized, assignments], sort_keys=True, separators=(",", ":"))
     switches = []
+    hardware = []
+    equipment = normalized["equipment"]
     tests = {}
     for s in plan["sites"]:
         idx = s["index"]
@@ -67,7 +79,34 @@ def template(doc, plan):
                     available_poe_w=None,
                 )
             )
-        checks = ["edge hardware and firmware", "gateway and policy", "rollback"]
+        mode = normalized["sites"][idx - 1]["fabric"]["mode"]
+        edge_count = 2 if s.get("paired") else 1
+        for role, qty in [
+            ("edge", edge_count),
+            ("ap", s["hardware"]["aps"]),
+            ("firewall", edge_count),
+            ("core", 2 if mode != "branch" else 0),
+            ("distribution", 2 if mode == "campus" else 0),
+        ]:
+            if qty and equipment[role]:
+                hardware.append(
+                    dict(
+                        group=f"S{idx}-{role}",
+                        expected_model=equipment[role],
+                        required=qty,
+                        observed_model="",
+                        observed_count=None,
+                        firmware="",
+                    )
+                )
+        checks = [
+            "edge hardware and firmware",
+            "gateway and policy",
+            "rollback",
+            "power, cooling and cable paths",
+            "support lifecycle, licences and software compatibility",
+            "independent disposition of all planning warnings",
+        ]
         if s["hardware"].get("backbone"):
             checks.extend(
                 ["core and distribution SKU, firmware and optics", "spanning tree and LACP convergence"]
@@ -92,6 +131,7 @@ def template(doc, plan):
         measured_on="",
         witness_ref="",
         switches=switches,
+        hardware=hardware,
         readings=[],
         tests=tests,
         customer="pending",
@@ -120,6 +160,26 @@ def evaluate(doc, plan, text=""):
     if len(actual) != len(evidence.switches) or set(actual) != {s["device"] for s in blank["switches"]}:
         raise ValueError("Include each planned switch exactly once.")
     issues = list(plan["errors"])
+    groups = {row.group: row for row in evidence.hardware}
+    if len(groups) != len(evidence.hardware) or set(groups) != {
+        row["group"] for row in blank["hardware"]
+    }:
+        raise ValueError("Include each named hardware group exactly once.")
+    for row in blank["hardware"]:
+        actual_group = groups[row["group"]]
+        if (actual_group.expected_model, actual_group.required) != (
+            row["expected_model"],
+            row["required"],
+        ):
+            raise ValueError("Keep the planned model and quantity unchanged.")
+        if (
+            actual_group.observed_model.casefold() != actual_group.expected_model.casefold()
+            or actual_group.observed_count != actual_group.required
+            or not actual_group.firmware
+        ):
+            issues.append(
+                f"{actual_group.group} · Verify {actual_group.required} × {actual_group.expected_model} and record firmware."
+            )
     if not evidence.measured_on or not evidence.witness_ref:
         issues.append("Supply an observation date and an internal witness reference.")
     elif date.fromisoformat(evidence.measured_on) > date.today():
@@ -187,6 +247,10 @@ def evaluate(doc, plan, text=""):
         status="Follow up" if issues else "Evidence complete for engineer review",
         issues=issues,
         wireless=metrics,
+        hardware_groups=len(groups),
+        access_switches=len(actual),
+        tests_passed=sum(result == "pass" for result in evidence.tests.values()),
+        tests_required=len(evidence.tests),
         customer=evidence.customer,
         measured_on=evidence.measured_on,
     )

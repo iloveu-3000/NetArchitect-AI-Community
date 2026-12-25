@@ -23,6 +23,7 @@ from enterprise import (
     feed,
     field,
     members,
+    pilot,
     procurement,
     radio,
     supply,
@@ -303,6 +304,11 @@ def create_app(file=None, web=WEB):
     def read(pid: int, number: int, user=Depends(credentials)):
         allowed(pid, user)
         return invoke(records.read, app.state.control_engine, pid, number)
+
+    @app.post("/api/projects/{pid}/{number}/pilot")
+    def check_pilot(pid: int, number: int, payload: pilot.Submission, user=Depends(credentials)):
+        record = read(pid, number, user)
+        return invoke(pilot.inspect_revision, record, payload)
 
     @app.post("/api/projects/{pid}/{number}/comments")
     def comment(pid: int, number: int, payload: team.Comment, user=Depends(credentials)):

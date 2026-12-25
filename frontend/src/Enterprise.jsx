@@ -578,7 +578,8 @@ function Diagram({ plan, selected, choose }) {
     </>
   )
 }
-function FieldReview({ doc }) {
+function FieldReview({ doc, record, user }) {
+  const [quote, setQuote] = useState(null)
   const [report, show] = useState(null),
     [error, warn] = useState(''),
     [pending, wait] = useState(false)
@@ -595,7 +596,13 @@ function FieldReview({ doc }) {
     show(null)
     try {
       if (file && (!file.size || file.size > 300000)) throw Error('Use a completed JSON file up to 300 KB.')
-      const value = await request('/field', { project: doc, text: file ? await file.text() : '' })
+      if (record && file && quote && (!quote.size || quote.size > 24000))
+        throw Error('Choose a supplier CSV under 24 KB.')
+      const text = file ? (await file.text()).replace(/^\uFEFF/, '') : ''
+      const value =
+        record && file
+          ? await request(pathOf(record) + '/pilot', { text, quote: quote ? await quote.text() : '' }, user)
+          : await request('/field', { project: doc, text })
       if (file) show(value)
       else download(value, 'field-evidence.json')
     } catch (e) {
@@ -606,11 +613,33 @@ function FieldReview({ doc }) {
   }
   return (
     <>
-      <h3>Field review · all sites</h3>
+      <h3>{record ? 'Pilot review · saved revision' : 'Field review · all sites'}</h3>
+      {record && (
+        <>
+          <p>
+            Attach a completed supplier request CSV from the engineering ZIP, then select your completed field
+            checklist. This checks the latest revision, independent approval, named hardware, stock, expiry
+            and budget. Leave the quote empty to see outstanding items.
+          </p>
+          <label>
+            Whole-project supplier CSV
+            <input
+              disabled={pending}
+              type="file"
+              accept=".csv"
+              onChange={(e) => {
+                setQuote(e.target.files[0] || null)
+                show(null)
+                warn('')
+              }}
+            />
+          </label>
+        </>
+      )}
       <p>
         Download the checklist for this calculation. Record switch models, firmware, ports, total PoE budgets,
-        test outcomes and customer feedback in the file. Use sanitized references. The local planner checks
-        the file without saving it or sending it to an AI service.
+        named equipment counts, test outcomes and customer feedback in the file. Use sanitized references. The
+        local planner checks the file without saving it or sending it to an AI service.
       </p>
       <details>
         <summary>How to record wireless readings</summary>
@@ -648,6 +677,23 @@ function FieldReview({ doc }) {
         <>
           <h3>{report.status}</h3>
           <p>
+            {report.access_switches} access switches · {report.hardware_groups} other equipment groups ·{' '}
+            {report.tests_passed} of {report.tests_required} field tests marked passed
+          </p>
+          {report.revision && (
+            <p>
+              Project {report.project_id} · R{report.revision} ·{' '}
+              {report.independently_approved ? 'Independent approval recorded' : 'Approval outstanding'} ·{' '}
+              {report.current ? 'Current' : 'Superseded'}
+              {report.offer && (
+                <>
+                  {' '}
+                  · First year {money(report.offer.total)} · Quote expires {report.offer.expires}
+                </>
+              )}
+            </p>
+          )}
+          <p>
             Customer response · {report.customer}. This is a consistency check. The engineer must verify the
             observations and approve changes separately.
           </p>
@@ -666,7 +712,9 @@ function FieldReview({ doc }) {
               ])}
             />
           )}
-          <button onClick={() => download(report, 'field-report.json')}>Save field report</button>
+          <button onClick={() => download(report, record ? 'pilot-report.json' : 'field-report.json')}>
+            {record ? 'Save pilot report' : 'Save field report'}
+          </button>
         </>
       )}
     </>
@@ -1186,6 +1234,16 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
           proposal. Prices appear only for a current imported supplier quote. Review before sharing.
         </p>
       </article>
+      {record && (
+        <article>
+          <FieldReview
+            key={pathOf(record) + record.status}
+            doc={record.payload}
+            record={record}
+            user={user}
+          />
+        </article>
+      )}
       {record && (
         <article>
           <h2>Engineer and reviewer history</h2>

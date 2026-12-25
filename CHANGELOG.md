@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Added a pilot report on saved revisions. It checks recalculation, revision currency, independent approval, named equipment, field outcomes and the entire supplier request, including tax, stock and expiry.
+- Added evidence groups for edge, wireless, security, core and distribution equipment. Re-export the checklist after upgrading. The design fingerprint includes the software version.
+- Added an isolated browser test covering two accounts, membership, review, approval and missing evidence. See [the pilot guide](docs/pilot.md) for the real-world checks still outstanding.
+
 ## 0.8.0
 
 - Added persistent per-project membership, operator grants, revocation and authenticator codes. Back up before enabling membership. Existing projects initially have no assignments.

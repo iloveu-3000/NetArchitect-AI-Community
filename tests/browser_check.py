@@ -143,6 +143,20 @@ with sync_playwright() as p:
         with page.expect_download() as template:
             click("Download supplier request")
         assert "Installation and cabling" in template.value.path().read_text(encoding="utf-8-sig")
+        click("Field review")
+        with page.expect_download() as evidence:
+            click("Download field checklist")
+        campus_form = json.loads(evidence.value.path().read_bytes())
+        assert len(campus_form["hardware"]) == 8
+        page.get_by_label("Check completed JSON").set_input_files(
+            {
+                "name": "campus.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(campus_form).encode(),
+            }
+        )
+        expect(page.get_by_text("8 other equipment groups", exact=False)).to_be_visible()
+        expect(page.get_by_text("S1-core", exact=False).first).to_be_visible()
         print("Campus", page.locator(".estats").inner_text())
         print("errors", errors)
         assert not errors

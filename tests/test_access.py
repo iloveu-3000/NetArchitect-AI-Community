@@ -40,6 +40,7 @@ def test_restricted(tmp_path, monkeypatch):
         assert c.post("/api/projects", headers=a, json=body).status_code == 201
         url = "/api/projects/1/2"
         for user in (b, r):
+            assert c.post(url + "/pilot", headers=user, json={"text": "{}"}).status_code == 404
             assert c.get("/api/projects", headers=user).json() == []
             for route in ("", "/export", "/export?customer=true", "/changes"):
                 assert c.get(url + route, headers=user).status_code == 404
@@ -144,3 +145,106 @@ def test_snapshot(tmp_path, monkeypatch):
             control.identify(db2, a["Authorization"].split()[1])
     finally:
         db2.dispose()
+
+
+def test_complete_pilot_with_synthetic_records(tmp_path):
+    import csv
+    from datetime import date, timedelta
+    from io import StringIO
+    from math import log10
+
+    from enterprise import field, procurement
+    from enterprise.models import Project
+
+    with TestClient(server.create_app(tmp_path / "pilot.db")) as c:
+        a, r = identity(c, "author"), identity(c, "checker", "reviewer")
+        body = project()
+        saved = c.post("/api/projects", headers=a, json=body).json()
+        plan = saved["output"]
+        url = "/api/projects/1/1"
+        doc = Project.model_validate(saved["payload"])
+        form = field.evaluate(doc, plan)
+        assert len(form["hardware"]) == 8
+        assert len(form["switches"]) == 6
+        for switch in form["switches"]:
+            site = plan["sites"][int(switch["device"].split("-")[0][1:]) - 1]
+            switch.update(
+                model=site["hardware"]["model"],
+                firmware="fixture",
+                access_ports=48,
+                uplinks=2,
+                available_poe_w=740,
+            )
+        for g in form["hardware"]:
+            g.update(observed_model=g["expected_model"], observed_count=g["required"], firmware="fixture")
+        for site, office in zip(plan["sites"], doc.sites, strict=True):
+            rf = office.physical
+            for ap in site["floor"]:
+                level = rf.eirp - (32.45 + 20 * log10(float(rf.band)))
+                form["readings"].append(
+                    dict(site=site["index"], x=ap["x"], y=ap["y"], strongest_dbm=level)
+                )
+        today = date.today()
+        form.update(
+            tests=dict.fromkeys(form["tests"], "pass"),
+            customer="accepted",
+            measured_on=today.isoformat(),
+            witness_ref="fixture",
+            feedback="Synthetic observations",
+        )
+
+        def quote(price=10, days=7, available=999):
+            out = StringIO()
+            w = csv.writer(out)
+            w.writerow(procurement.HEADER)
+            for item, count in procurement.required(plan).items():
+                w.writerow(
+                    [
+                        "Fixture",
+                        "Offer",
+                        today - timedelta(days=3),
+                        today + timedelta(days=days),
+                        "SGD",
+                        1,
+                        0,
+                        item,
+                        count,
+                        price,
+                        available,
+                    ]
+                )
+            return out.getvalue()
+
+        def check(sheet=""):
+            return c.post(url + "/pilot", headers=r, json=dict(text=json.dumps(form), quote=sheet))
+
+        initial = check().json()
+        assert not initial["independently_approved"] and not initial["offer"]
+        for user, action in [(a, "submit"), (r, "approve")]:
+            assert (
+                c.post(
+                    url + "/decision", headers=user, json=dict(action=action, note="Synthetic check only")
+                ).status_code
+                == 200
+            )
+        result = check(quote()).json()
+        assert result["issues"] == []
+        assert result["current"] and result["independently_approved"] and result["calculation_matches"]
+        assert result["status"] == "Evidence ready for independent verification"
+        assert "Fixture" not in json.dumps(result)
+        assert check(quote(days=-1)).status_code == 422
+        assert check(quote(available=0)).json()["offer"]["shortages"]
+        assert "budget" in check(quote(price=50000)).json()["issues"][0]
+        group = form["hardware"][0]
+        group["observed_count"] = 0
+        assert group["group"] in check(quote()).json()["issues"][0]
+        group["observed_count"] = group["required"]
+        group["required"] += 1
+        assert check().status_code == 422
+        group["required"] -= 1
+        assert (
+            c.post("/api/projects", headers=a, json={**body, "previous": 1, "project_id": 1}).status_code
+            == 201
+        )
+        old = check(quote()).json()
+        assert not old["current"] and old["status"] == "Follow up"

@@ -6,6 +6,8 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
+**Pilot stage.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+
 ## Plan a campus
 
 Import [the campus example](examples/campus.json) under **Brief → Open a saved design**. Check the per-site architecture and searchable hardware catalogue in Requirements. Calculate and open **Design → Topology** for the port map and single-failure analysis. The [campus guide](docs/campus.md) explains limits, assumptions and manufacturer sources.
@@ -124,7 +126,7 @@ Sign in as the engineer, save the project and submit it. A reviewer can compare 
 
 ## Optional AI and privacy
 
-The local English reader recognizes explicit device counts and common brief patterns. Check any omitted or ambiguous requirements. The offline assistant ranks calculated findings. The optional Gemini integration can extract a brief or rank findings. It is **off by default** and the supplied Compose service passes no API keys. For an intentional native installation set `NA_ENABLE_GEMINI=1` and `GEMINI_API_KEY` in the server environment, then sign in as an engineer. Each request requires confirmation, may incur charges and sends the brief or question with computed summaries. Never submit protected customer information without authorization. Two fictional requests succeeded during local release testing. Availability depends on model access, credentials and quota. See the [provider setup](docs/engineering.md) before enabling outbound requests.
+The local English reader recognizes explicit device counts and common brief patterns. Check any omitted or ambiguous requirements. The offline assistant ranks calculated findings. The optional Gemini integration can extract a brief or rank findings. It is **off by default** and the supplied Compose service passes no API keys. For an intentional native installation set `NA_ENABLE_GEMINI=1` and `GEMINI_API_KEY` in the server environment, then sign in as an engineer. Each request requires confirmation, may incur charges and sends the brief or question with computed summaries. Never submit protected customer information without authorization. Earlier fictional provider tests covered extraction and advice. Offline release checks make no live provider requests. Availability depends on model access, credentials and quota. See the [provider setup](docs/engineering.md) before enabling outbound requests.
 
 ## Build and contribute
 
