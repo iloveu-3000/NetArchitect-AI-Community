@@ -37,6 +37,7 @@ def prepare(site, catalog, limits=(370, 740), paired=False):
         [d.name for d in site.departments] + ["Infrastructure"], "department (Infrastructure is reserved)"
     )
     hw = hardware(site, catalog, limits, paired)
+    hw["backbone"] = site.fabric.nodes() if hasattr(site, "fabric") else []
     used = (
         {d.vlan for d in site.departments if d.vlan}
         | set(site.avoid_vlans)
@@ -64,7 +65,7 @@ def prepare(site, catalog, limits=(370, 740), paired=False):
             department="Infrastructure",
             new_vlan=mgmt,
             growth_percent=0,
-            devices={"managed": hw["aps"] + hw["count"]},
+            devices={"managed": hw["aps"] + hw["count"] + len(hw["backbone"])},
         )
     )
     size = 0
@@ -125,6 +126,10 @@ def site_plan(project, site, data, idx, block, reserved):
             ]
             hw["management"] += [
                 {"name": f"AP {k}", "ip": str(a + hw["count"] + k)} for k in range(1, hw["aps"] + 1)
+            ]
+            hw["management"] += [
+                dict(name=f"S{idx}-{key}", ip=str(a + hw["count"] + hw["aps"] + j))
+                for j, key in enumerate(hw["backbone"], 1)
             ]
     hw["vlans"] = {a["department"]: a["vlan"] for a in allocations}
     for box in hw["boxes"]:

@@ -48,6 +48,29 @@ def compare(current, prior):
         old, new = prior["payload"].get(key), current["payload"].get(key)
         if old != new:
             changes.append(dict(metric=label, previous=str(old or "Off"), current=str(new or "Off")))
+    for k, new in current["payload"].get("equipment", {}).items():
+        old = prior["payload"].get("equipment", {}).get(k)
+        if old != new:
+            changes.append(
+                dict(
+                    metric=k.replace("_", " ").capitalize(),
+                    previous=str(old or "Default"),
+                    current=str(new or "Default"),
+                )
+            )
+    for i, site in enumerate(current["payload"]["sites"]):
+        oldsites = prior["payload"]["sites"]
+        if i < len(oldsites):
+            for key, value in site.get("fabric", {}).items():
+                old = oldsites[i].get("fabric", {}).get(key)
+                if value != old:
+                    changes.append(
+                        dict(
+                            metric=site["name"] + " · " + key,
+                            previous=str(old or "Default"),
+                            current=str(value),
+                        )
+                    )
     a, b = values(prior), values(current)
     for key in sorted(a.keys() | b.keys()):
 

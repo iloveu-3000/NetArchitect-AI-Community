@@ -6,7 +6,7 @@ from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from designer.export import csv_bytes
-from enterprise import field, simulators
+from enterprise import fabric, field, simulators
 
 
 def proposal(item):
@@ -16,7 +16,11 @@ def proposal(item):
 
     price = doc.get("offer")
     show_prices = bool(
-        price and date.fromisoformat(price["expires"]) >= date.today() and not plan["errors"]
+        price
+        and not any(s["hardware"].get("backbone") for s in plan["sites"])
+        and not doc.get("equipment", {}).get("firewall")
+        and date.fromisoformat(price["expires"]) >= date.today()
+        and not plan["errors"]
     )
     label = (
         "Supplier quote through " + price["expires"]
@@ -42,7 +46,7 @@ def proposal(item):
             if show_prices
             else "<strong>Quantities only</strong> · Confirm supplier prices before purchase."
         ),
-        "<p>Excludes taxes, licences, optics, cabling, racks, circuits, firewalls, support and installation. "
+        "<p>Excludes taxes, licences, optics, cabling, racks, circuits, unlisted hardware, support and installation. "
         "Confirm product availability, a site survey and final pricing before purchase.</p>",
     ]
     if plan["errors"]:
@@ -93,6 +97,7 @@ def engineering(archive, item):
     rack = [["Site", "Unit from base", "Assignment", "Available U"]]
     review = [["Scope", "Check", "Status", "Evidence"]]
     plan = item["output"]
+    fabric.export(archive, plan)
     if all("paired" in site for site in plan["sites"]):
         archive.writestr(
             "field-evidence.json", json.dumps(field.template(item["payload"], plan), indent=2)

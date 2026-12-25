@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Added campus and collapsed-core layouts alongside the original branch layout. Per-site port schedules and physical path checks cover each interconnect and upstream switch.
+- Added 16 selectable models and two reference routers alongside 21 access switch models. The planner checks band, power, rack, budget, optics and firewall capacity.
+- Added a fictional mixed office example, engineering schedules and a searchable dashboard. Recalculate older plans in a new revision to include the new checks.
+
 ## 0.2.0
 
 - Added dual-stack address planning, protected IPv6 prefixes, paired HSRPv2 edge drafts, distinct routed paths and optional external DHCP relay.

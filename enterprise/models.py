@@ -5,11 +5,13 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from designer.models import Brief, Form, Label, Save, Site
+from enterprise.catalogue import Equipment, Fabric
 from enterprise.physical import Physical
 from enterprise.supply import Offer, profile
 
 
 class Office(Site):
+    fabric: Fabric = Field(default_factory=Fabric)
     length: int = Field(default=0, ge=0, le=500)
     width: int = Field(default=0, ge=0, le=500)
     area_per_ap: int = Field(default=100, ge=10, le=500)
@@ -32,6 +34,7 @@ class Office(Site):
 
 
 class Project(Brief):
+    equipment: Equipment = Field(default_factory=Equipment)
     edition: Literal[4] = 4
     series: str = Field(default="", max_length=16)
     offer: Offer | None = None

@@ -6,6 +6,10 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
+## Plan a campus
+
+Import [the campus example](examples/campus.json) under **Brief → Open a saved design**. Check the per-site architecture and searchable hardware catalogue in Requirements. Calculate and open **Design → Topology** for the port map and single-failure analysis. The [campus guide](docs/campus.md) explains limits, assumptions and manufacturer sources.
+
 ## Start in Docker
 
 Install Docker with Compose v2. From a terminal run
@@ -69,7 +73,7 @@ The first row sets the hub. Keep existing allocations in the occupied CIDR field
 ### Limits to consider before you quote
 
 - Plan up to 12 sites with one private IPv4 block, one hub and one rectangular floor per site. Allow dedicated phone ports and at most eight access switches per wiring zone. Two WAN paths share one router unless you select paired edges. A shared access switch or power feed can still fail.
-- The switch catalogue uses 21 distinct switch models across [Cisco Catalyst 9200 and 9200L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html), [Catalyst 9300L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9300-series-switches/nb-06-cat9300-ser-data-sheet-cte-en.html) and [Juniper EX3400](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-power-system.html) power ratings. Check the supply, uplinks and exact part numbers. AP and router sizing uses generic capacity profiles. Use a supplier CSV or an operator-configured HTTPS price feed. Confirm stock, support and orderable bundles with a supplier.
+- The access catalogue uses 21 distinct switch models across [Cisco Catalyst 9200 and 9200L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html), [Catalyst 9300L](https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9300-series-switches/nb-06-cat9300-ser-data-sheet-cte-en.html) and [Juniper EX3400](https://networkingdocs.hpe.com/documentation/us/en/hardware/ex3400/topics/topic-map/ex3400-power-system.html) power ratings. Check the supply, uplinks and exact part numbers. Edge and AP pricing uses editable role prices even when you select specific models. Use a supplier CSV or an operator-configured HTTPS price feed. Confirm stock, support and orderable bundles with a supplier.
 - To try floor planning, import [this fictional project](examples/meridian-studio.json). Use **Design → Wi-Fi** to overlay a cropped image, trace walls and move APs. The floor image stays in the current view. The design retains coordinates. Predicted coverage uses log-distance loss plus traced wall attenuation. Measure interference, coverage and cable routes on site.
 - WAN links and policies express design intent. Verify optics, STP, routing, firewall rules, DNS, NAT and availability separately. Test drafts in an authorized lab. This app cannot push changes to devices. CML requires compatible licensed images. No vendor software is bundled.
 

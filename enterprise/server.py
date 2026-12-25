@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from designer import records
 from designer.models import Catalog
-from enterprise import __version__, advisor, feed, field, supply, team
+from enterprise import __version__, advisor, catalogue, feed, field, supply, team
 from enterprise.access import credentials, invoke, login, logout
 from enterprise.coach import Question, explain
 from enterprise.delivery import customer_file
@@ -153,6 +153,8 @@ def create_app(file=None, web=WEB):
     def start():
         return dict(
             team=team_only,
+            models=catalogue.INVENTORY,
+            equipment=catalogue.Equipment(),
             profiles=supply.PROFILES,
             supplier=feed.enabled(),
             columns=supply.HEADER,

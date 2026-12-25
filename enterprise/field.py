@@ -68,6 +68,12 @@ def template(doc, plan):
                 )
             )
         checks = ["edge hardware and firmware", "gateway and policy", "rollback"]
+        if s["hardware"].get("backbone"):
+            checks.extend(
+                ["core and distribution SKU, firmware and optics", "spanning tree and LACP convergence"]
+            )
+        if doc.get("equipment", {}).get("firewall"):
+            checks.append("firewall throughput and service policy")
         if any(r["dhcp"]["dynamic_clients"] for r in s["allocations"]):
             checks.append("DHCP and DNS")
         if s["hardware"]["aps"]:

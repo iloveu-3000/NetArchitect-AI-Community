@@ -217,7 +217,16 @@ export function Supply({ doc, cfg, edit, request, task, user }) {
         ].map(([key, label]) => (
           <label key={key}>
             {label}
-            <input type="number" value={doc.catalog[key]} onChange={(e) => change(key, +e.target.value)} />
+            <input
+              type="number"
+              disabled={key === 'ap_watts' && !!doc.equipment?.ap}
+              value={
+                key === 'ap_watts' && doc.equipment?.ap
+                  ? cfg.models[doc.equipment.ap].reserve
+                  : doc.catalog[key]
+              }
+              onChange={(e) => change(key, +e.target.value)}
+            />
           </label>
         ))}
       </div>

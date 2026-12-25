@@ -108,6 +108,18 @@ with sync_playwright() as p:
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         print("phone width", page.evaluate("document.documentElement.scrollWidth"))
+        page.set_viewport_size({"width": 1380, "height": 940})
+        click("New project")
+        page.get_by_label("Choose project.json").set_input_files("examples/campus.json")
+        expect(page.get_by_label("Switching architecture")).to_have_value("campus")
+        page.get_by_text("Hardware catalogue ·", exact=False).click()
+        page.get_by_label("Find hardware").fill("9500")
+        expect(page.get_by_role("link", name="C9500-48Y4C")).to_be_visible()
+        page.get_by_label("I checked all sites").check()
+        click("Calculate design")
+        click("Topology")
+        expect(page.get_by_role("heading", name="LAN link schedule")).to_be_visible()
+        print("Campus", page.locator(".estats").inner_text())
         print("errors", errors)
         assert not errors
     except Exception as e:

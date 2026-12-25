@@ -44,13 +44,15 @@ def package(item):
                 f"## S{n} · {name} · {site['block']}",
                 "",
                 (
-                    f"S{n}-R1 Gi0/0 → SW1 ge-0/2/0. Chain ge-0/2/1 to ge-0/2/0. Subtract 1 from each access port number for Junos."
+                    "See interconnects.csv for the redundant switching layout and logical port schedule."
+                    if hw.get("backbone")
+                    else f"S{n}-R1 Gi0/0 → SW1 ge-0/2/0. Chain ge-0/2/1 to ge-0/2/0. Subtract 1 from each access port number for Junos."
                     if doc.get("edition") == 4 and doc["vendor"] == "Juniper"
                     else f"S{n}-R1 Gi0/0 → SW1 Gi1/1/1. Chain SWn Gi1/1/2 to the next switch Gi1/1/1."
                 ),
                 *(
                     ["R2 Gi0/0 connects to the final switch second uplink. See gateways.csv."]
-                    if site.get("paired")
+                    if site.get("paired") and not hw.get("backbone")
                     else []
                 ),
                 "Assign AP management untagged. Map each wireless LAN to its tagged VLAN on the AP.",

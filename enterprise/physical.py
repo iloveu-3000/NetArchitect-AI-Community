@@ -134,7 +134,7 @@ def predict(points, office):
 
 def build(site, office, plan):
     hw, rules, name = site["hardware"], office.physical, site["name"]
-    components = [f"Edge R{n + 1} · assumed 1U" for n in range(hw["bom"][0]["qty"])]
+    components = list(hw["rack_devices"])
     links = []
     lengths = {}
     for ap in site["floor"]:

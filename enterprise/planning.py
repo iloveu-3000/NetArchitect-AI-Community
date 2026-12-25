@@ -4,9 +4,10 @@ from datetime import date
 from ipaddress import IPv4Network
 from math import ceil, sqrt
 
+from designer.advisor import advise
 from designer.planning import design, network
 from designer.render import internal_dns
-from enterprise import audit, backbone, physical, supply, switches
+from enterprise import audit, backbone, catalogue, fabric, physical, supply, switches
 from planner.vlsm import _unallocated
 
 CATALOG = {
@@ -121,6 +122,7 @@ def wan(plan, project):
 
 def plan_project(project):
     sized = project.model_copy(deep=True)
+    catalogue.size(sized)
     for office in sized.sites:
         need = ceil(office.length * office.width / office.area_per_ap)
         if need > 100:
@@ -136,12 +138,13 @@ def plan_project(project):
         host = IPv4Network(server + "/32")
         if host.subnet_of(parent) and not any(host.subnet_of(other) for other in reserved):
             sized.reserved.append(str(host))
+    sized.budget = 0
     result = design(sized)
     result["protected"] = sized.reserved
     result["warnings"] = [
         "Confirm cable runs, transceivers, availability, licences and hardware syntax.",
-        "Only modeled hardware is costed. Circuits, firewall appliances, services, tax and labour are excluded.",
-        "Edge and AP profiles are generic. Generic IOS-style examples require platform review.",
+        "Only listed items are costed. Confirm circuits, subscriptions, services, tax and labour.",
+        "Confirm actual hardware, support lifecycle, licences and feature throughput. IOS-style drafts require platform review.",
     ]
     if project.offer and date.fromisoformat(project.offer.expires) < date.today():
         result["errors"].append("The supplier quote expired. Refresh it before requesting approval.")
@@ -183,7 +186,7 @@ def plan_project(project):
         result["warnings"].append(
             "HSRPv2 protects the IPv4 gateway only. "
             + ("Test both external DHCP servers." if project.dhcp_servers else "R1 alone serves DHCP.")
-            + " Test upstream tracking, independent power, switch failures and DHCP continuity. R2 connects to the last switch's second uplink."
+            + " Test upstream tracking, independent power, switch failures and DHCP continuity. Check R2 attachment in interconnects.csv."
         )
         if len(project.sites) > 1:
             result["warnings"].append(
@@ -206,6 +209,8 @@ def plan_project(project):
             site["configs"] = {k: v for k, v in site["configs"].items() if "-SW" not in k}
             if not switches.junos(site):
                 result["errors"].append(office.name + " · Review the Junos switch mapping.")
+        catalogue.assign(site, office, project, result)
+        fabric.build(site, office, project, result)
         site["floor"] = layout(office, hw["aps"])
         if hw["aps"] > 100:
             raise ValueError("Split the office into zones of up to 100 APs.")
@@ -234,13 +239,33 @@ def plan_project(project):
         site["architecture"] = (
             "Single access switch" if hw["count"] == 1 else "Chained access switches"
         ) + " and routed VLAN gateways"
-        if hw["count"] > 2:
+        if office.fabric.nodes():
+            site["architecture"] = (
+                "Collapsed core" if office.fabric.mode == "collapsed" else "Three-tier campus"
+            ) + " · redundant Layer 2 trunks and routed edge gateways"
+        if hw["count"] > 2 and not office.fabric.nodes():
             result["warnings"].append(
                 office.name
                 + " · Compare a distribution pair with the proposed switch chain before approval."
             )
         if project.edge_pair:
             site["architecture"] += " · two HSRPv2 edges"
+    result["summary"]["cost"] = round(sum(s["hardware"]["total"] for s in result["sites"]), 2)
+    result["summary"]["switches"] = sum(
+        s["hardware"]["count"] + len(s["hardware"]["backbone"]) for s in result["sites"]
+    )
+    if project.budget and result["summary"]["cost"] > project.budget:
+        result["errors"].append(
+            f"Equipment exceeds the budget by SGD {result['summary']['cost'] - project.budget:,.2f}."
+        )
+    if project.equipment.firewall:
+        result["warnings"].append(
+            "Firewall quantities cover a provisional perimeter allowance. Design routed handoffs, inspection, HA and policy separately."
+        )
+    if project.equipment.ap:
+        result["warnings"].append(
+            f"Selected AP uses a conservative {sized.catalog.ap_watts} W switch reservation per port."
+        )
     wan(result, sized)
     backbone.prefixes(result, project)
     if branches > 1000:
@@ -270,7 +295,10 @@ def plan_project(project):
         if result["links"]
         else "No inter-site tunnel"
     )
+    result["advice"] = advise(project, result["sites"], result["summary"])
     result["audit"] = audit.inspect(result, project)
+    for s in result["sites"]:
+        result["audit"].extend(fabric.audit(s))
     for finding in result["audit"]:
         if not finding["passed"]:
             message = finding["scope"] + " · " + finding["name"]

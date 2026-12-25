@@ -65,7 +65,11 @@ def handover(item):
             f"{hw['ports']} forecast ports · {hw['required']} W required with reserve",
         ]
         if s.get("paired"):
-            lld.append(f"R2 Gi0/0 to SW{hw['count']} second uplink. R1 is preferred.")
+            lld.append(
+                "Use interconnects.csv for both routed edge trunks."
+                if hw.get("backbone")
+                else f"R2 Gi0/0 to SW{hw['count']} second uplink. R1 is preferred."
+            )
             if s.get("transit"):
                 lld.append(f"R1 and R2 Gi0/1 crosslink · {s['transit']} · primary on R1, backup on R2.")
             tests.append(
