@@ -26,6 +26,7 @@ from enterprise import (
     pilot,
     procurement,
     radio,
+    scenarios,
     supply,
     team,
 )
@@ -206,6 +207,10 @@ def create_app(file=None, web=WEB):
             cloud=bool(os.getenv("GEMINI_API_KEY", "").strip()) and os.getenv("NA_ENABLE_GEMINI") == "1",
             storage=app.state.control_engine.dialect.name,
         )
+
+    @app.get("/api/scenarios/{number}")
+    def scenario(number: int):
+        return invoke(scenarios.build, number)
 
     @app.post("/api/import")
     def import_inventory(body: Spreadsheet):

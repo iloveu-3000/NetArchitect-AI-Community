@@ -16,10 +16,38 @@ with sync_playwright() as p:
         page.get_by_role("button", name=name, exact=True).first.click()
 
     try:
+        page.on("dialog", lambda d: d.accept())
         page.goto("http://127.0.0.1:8060/")
         page.get_by_role("heading", name="Plan a new office network").wait_for()
         page.evaluate("document.fonts.ready")
         page.screenshot(path="artifacts/start.png")
+        click("Guided setup")
+        for key, value in [
+            ("Company name", "West Office"),
+            ("Design name", "Pilot office"),
+            ("Private network", "10.71.0.0/16"),
+            ("Approved DNS server", "10.71.255.1"),
+        ]:
+            page.get_by_label(key, exact=True).fill(value)
+        click("Next · devices")
+        page.get_by_label("Department name").fill("Sales")
+        page.get_by_label("Wired computers").fill("25")
+        page.get_by_label("IP phone count").fill("25")
+        page.get_by_label("Printer count").fill("2")
+        click("Review inventory")
+        page.get_by_label("I checked all sites").check()
+        click("Calculate design")
+        expect(page.locator(".estats")).to_contain_text("52")
+        click("New project")
+        click("Switch to dark mode")
+        click("Explore 100 examples")
+        page.get_by_role("combobox", name="Office type").select_option(label="Campus")
+        page.get_by_role("combobox", name="Example plan").select_option("98")
+        page.screenshot(path="artifacts/dark.png")
+        click("Open example")
+        expect(page.get_by_label("Company", exact=True)).to_have_value("Fictional Campus 98")
+        click("New project")
+        click("Switch to light mode")
         with page.expect_download() as d:
             page.get_by_text("Example CSV", exact=True).click()
         assert d.value.path().read_text(encoding="utf8") == Path(
@@ -54,7 +82,6 @@ with sync_playwright() as p:
                     assert z.namelist() == ["proposal.html"]
                     text = z.read("proposal.html").decode()
                     assert "10.42." not in text and "5,380" not in text and "Quantities only" in text
-        page.on("dialog", lambda d: d.accept())
         click("New project")
         click("Load example")
         click("Read brief locally")

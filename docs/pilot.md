@@ -23,7 +23,9 @@ Agree in writing on authorized sites, equipment, survey dates, permitted tests, 
 
 **Evidence ready for independent verification** means the inputs were consistent at check time. The tool cannot authenticate a supplier, survey, witness or signature. A review decision never grants permission to change equipment. The unsigned field-only check under Design has narrower scope and omits the saved approval and quote.
 
-## What still needs proof before 1.0
+## What still needs proof at each real site
+
+The [software release checklist](release.md) applies to the office design tool. A successful software release does not satisfy any site-specific obligation below. Record unknown items as pending.
 
 | Evidence | How to evaluate it |
 |---|---|

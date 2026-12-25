@@ -5,6 +5,7 @@ from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from designer.export import csv_bytes, package
+from enterprise import reports
 from enterprise.delivery import engineering
 
 
@@ -161,6 +162,8 @@ def handover(item):
     with ZipFile(data, "a", ZIP_DEFLATED) as z:
         if doc.get("edition") == 4:
             engineering(z, item)
+            z.writestr("design-review.pdf", reports.brief(item))
+            z.writestr("engineering.xlsx", reports.workbook(item))
             if doc.get("offer"):
                 bom.append(
                     "Supplier " + doc["offer"]["supplier"] + " · Expires " + doc["offer"]["expires"]

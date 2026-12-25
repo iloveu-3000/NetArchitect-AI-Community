@@ -1,5 +1,8 @@
 import { useEffect, useState, useRef } from 'react'
 import {
+  Moon,
+  Sun,
+  Search,
   ArrowRight,
   Check,
   CircleUserRound,
@@ -20,6 +23,8 @@ import {
 } from 'lucide-react'
 import { isUnsaved, reviewActions } from './draft.js'
 import './enterprise.css'
+import Starter from './Starter.jsx'
+import './workspace.css'
 import Validation from './Validation.jsx'
 import Compare from './Compare.jsx'
 import { Catalogue, Connections, SiteFabric } from './Campus.jsx'
@@ -99,7 +104,7 @@ function Grid({ cols, rows }) {
     </div>
   )
 }
-function Intro({ cfg, text, setText, run, empty, canLive, busy, loadCsv, importFile }) {
+function Intro({ cfg, text, setText, run, empty, canLive, busy, loadCsv, importFile, start, sample }) {
   const [consent, allow] = useState(false)
   return (
     <>
@@ -111,6 +116,7 @@ function Intro({ cfg, text, setText, run, empty, canLive, busy, loadCsv, importF
           and sizing hardware.
         </p>
       </div>
+      <Starter start={start} sample={sample} />
       <div className="estart">
         <article>
           <div className="erow">
@@ -1249,8 +1255,9 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
         </div>
         <p>
           Keep the engineering ZIP private. It includes the brief, addresses, drafts and history. It also
-          includes rack, cable and RF tables plus isolated lab files. The customer ZIP contains a printable
-          proposal. Prices appear only for a current imported supplier quote. Review before sharing.
+          includes a PDF summary, Excel workbook, rack, cable and RF tables plus isolated lab files. The
+          customer ZIP contains a printable proposal. Prices appear only for a current imported supplier
+          quote. Review before sharing.
         </p>
       </article>
       {record && (
@@ -1314,6 +1321,28 @@ function Review({ cfg, plan, user, record, exportPack, save, act, busy, open, lo
 }
 
 export default function Enterprise() {
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem('na-theme') === 'dark'
+    } catch {
+      return false
+    }
+  })
+  const [search, find] = useState('')
+  function begin(draft, example = false) {
+    if (unsaved && !confirm('Replace the unsaved draft? Export first to keep any changes.')) return
+    setText('')
+    create({
+      draft,
+      mode: example ? 'Fictional example' : 'Guided setup',
+      facts: [],
+      questions: [
+        example
+          ? 'Practice data only. Check the site assumptions before calculating.'
+          : 'Review the WAN speed, power, growth, department access and DNS. Add branches if needed.',
+      ],
+    })
+  }
   const [cfg, setup] = useState(null),
     [text, setText] = useState(''),
     [step, page] = useState(0),
@@ -1410,6 +1439,7 @@ export default function Enterprise() {
       view(await request(pathOf(r), null, user))
     })
   const account = () => {
+    find('')
     popup(true)
     warn('')
     if (user) task(async () => projects(await request('/projects', null, user)))
@@ -1444,7 +1474,7 @@ export default function Enterprise() {
         auth(null)
         projects([])
         popup(false)
-        if (cfg.team) reset()
+        reset()
         warn('Session expired. Sign in again to continue.')
         window.scrollTo(0, 0)
       },
@@ -1548,7 +1578,7 @@ export default function Enterprise() {
       </div>
     )
   return (
-    <div className="ent">
+    <div className={dark ? 'ent dusk' : 'ent'}>
       <header>
         <div className="ewrap erow">
           <b>
@@ -1568,6 +1598,17 @@ export default function Enterprise() {
           >
             <Plus />
             New project
+          </button>
+          <button
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => {
+              setDark(!dark)
+              try {
+                localStorage.setItem('na-theme', dark ? 'light' : 'dark')
+              } catch {}
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
           </button>
           <button disabled={busy} onClick={account}>
             <CircleUserRound />
@@ -1669,11 +1710,35 @@ export default function Enterprise() {
                     {cfg.restricted ? 'Assigned projects' : 'Shared projects'} · Opening one replaces your
                     current draft.
                   </p>
-                  {list.map((r) => (
-                    <button className="elist" key={r.project_id} onClick={() => open(r)}>
-                      {r.name} · R{r.number} · {r.status}
-                    </button>
-                  ))}
+                  {list.length > 0 && (
+                    <>
+                      <div className="erow">
+                        <b>{list.length} projects</b>
+                        <span>{list.filter((r) => r.status === 'IN REVIEW').length} in review</span>
+                        <span>{list.filter((r) => r.status === 'APPROVED').length} approved</span>
+                      </div>
+                      <label>
+                        <Search size={14} /> Find projects
+                        <input
+                          value={search}
+                          onChange={(e) => find(e.target.value)}
+                          placeholder="Company, project, status or ID"
+                        />
+                      </label>
+                    </>
+                  )}
+                  {list
+                    .filter((r) =>
+                      [r.name, r.customer, r.status, 'P' + r.project_id]
+                        .join(' ')
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase()),
+                    )
+                    .map((r) => (
+                      <button className="elist" key={r.project_id} onClick={() => open(r)}>
+                        P{r.project_id} · {r.customer} / {r.name} · R{r.number} · {r.status}
+                      </button>
+                    ))}
                   <div className="erow eactions">
                     <button className="ego" onClick={() => popup(false)}>
                       Continue
@@ -1701,6 +1766,8 @@ export default function Enterprise() {
               <>
                 <Intro
                   {...{ loadCsv, importFile }}
+                  start={(draft) => begin(draft)}
+                  sample={(number) => task(async () => begin(await request('/scenarios/' + number), true))}
                   cfg={cfg}
                   text={text}
                   setText={setText}

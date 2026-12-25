@@ -77,6 +77,9 @@ def check_installation(web=False):
                         "supplier-request.csv",
                         "interconnects.csv",
                         "project.json",
+                        "engineering.xlsx",
+                        "design-review.pdf",
+                        "virtual-validation.json",
                     }
                     <= set(package.namelist()),
                     "Check engineering ZIP contents.",

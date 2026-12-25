@@ -1,0 +1,114 @@
+.ent .starter {
+  margin: 0 0 17px;
+}
+.ent .starter li {
+  margin: 9px 0;
+  line-height: 1.6;
+}
+.ent .starter article {
+  margin-block: 15px 0;
+}
+.ent .starter .efields {
+  margin-top: 14px;
+}
+.ent .elist {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ent .etable {
+  max-width: 100%;
+}
+.ent :focus-visible {
+  outline: 3px solid #db9134;
+  outline-offset: 3px;
+}
+.ent.dusk {
+  --navy: #e1f4f5;
+  --green: #78e7cd;
+  --gray: #b6cdcf;
+  background: #0b2026;
+  color-scheme: dark;
+}
+.ent.dusk header {
+  background: #102f38;
+}
+.ent.dusk article,
+.ent.dusk aside,
+.ent.dusk .estats,
+.ent.dusk .edep,
+.ent.dusk .eoverlay article,
+.ent.dusk .smetric,
+.ent.dusk .smetric div {
+  background: #12323a;
+  color: #e0f5f1;
+  border-color: #2f565d;
+}
+.ent.dusk button,
+.ent.dusk input,
+.ent.dusk select,
+.ent.dusk textarea,
+.ent.dusk th,
+.ent.dusk td,
+.ent.dusk .elist {
+  color: #e2f3f2;
+  background: #153e48;
+  border-color: #38616a;
+}
+.ent.dusk .ego,
+.ent.dusk button.eon,
+.ent.dusk button:hover:not(:disabled) {
+  background: #7de7cf;
+  border-color: #7de7cf;
+  color: #12333d;
+}
+.ent.dusk p,
+.ent.dusk label,
+.ent.dusk .emuted,
+.ent.dusk nav span,
+.ent.dusk .esteps div,
+.ent.dusk .estats div,
+.ent.dusk footer {
+  color: #bdd8d9;
+}
+.ent.dusk summary,
+.ent.dusk a,
+.ent.dusk h2,
+.ent.dusk h3,
+.ent.dusk .estats b,
+.ent.dusk .esteps b {
+  color: #9bead9;
+}
+.ent.dusk .eerror {
+  color: #ffd3b9;
+  background: #492d24;
+  border-color: #805042;
+}
+.ent.dusk .etopology,
+.ent.dusk .topology svg,
+.ent.dusk svg[viewBox]:not(.lucide) {
+  background: white;
+  border-radius: 8px;
+}
+.ent.dusk details,
+.ent.dusk nav {
+  border-color: #35606a;
+}
+.ent.dusk .eclass {
+  background: linear-gradient(145deg, #114049, #0a4b45);
+}
+.ent.dusk input::placeholder,
+.ent.dusk textarea::placeholder {
+  color: #91b6b8;
+}
+@media (max-width: 650px) {
+  .ent .starter .erow button {
+    flex: auto;
+  }
+  .ent nav button {
+    white-space: normal;
+  }
+  .ent .efields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

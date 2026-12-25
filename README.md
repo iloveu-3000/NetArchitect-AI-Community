@@ -6,7 +6,17 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
-**1.0.0-rc.2 · Candidate for controlled pilots.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+**1.0.0-rc.3 · Release candidate for local office planning.** See [the release checks](docs/release.md). Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+
+## First project
+
+1. Select **Guided setup**. Enter the office, private block and approved DNS resolver. Count each connected device separately. To practice without company information, choose **Explore 100 examples → Campus → Example 98**.
+2. Review growth, phone power, guest isolation, the hub, branch circuits and existing networks. Set a suitable rack size. Confirm the assumptions and calculate.
+3. In **Design**, check blockers first. Try a link outage in **Topology**, examine costs in **Compare**, then open **Virtual lab**. A review item still needs an engineering decision.
+4. Under **Review & export**, keep the engineering ZIP private. It contains the PDF, Excel workbook, source project and generated drafts. The separate proposal is a printable HTML file. Only share it after checking its contents.
+5. Use **Team sign in** for revisions, search and independent approval. Use the sun or moon button to change the local theme. **How to use** opens the short guide.
+
+![Fictional campus example picker in dark mode](docs/examples.png)
 
 ## Validate a new design
 
@@ -27,7 +37,7 @@ Use `python -m enterprise.scenarios 98 ../office.json` to generate a fictional p
 
 A tagged trunk exercise works for any valid site. Build the same lab image, then run `python -m labs.vlan --project ../project.json --site 1 --report ../vlan-1.json`. It tests a synthetic endpoint on each VLAN and one gateway withdrawal and recovery. It does not execute vendor switch commands.
 
-For a repeatable performance check run `python -m enterprise.endurance --runs 1000`. Add `--web` to exercise a local guest test instance on port 8060, or `--hours 24` for paced testing over a day on a machine that stays awake. Keep outputs private. The capacity fixture exercises 12 sites, 384 departments and 4,608 wired clients. It does not cover every possible combination of wireless and physical options.
+For a repeatable performance check run `python -m enterprise.endurance --runs 1000`. Add `--web` to exercise a local guest test instance on port 8060, or `--hours 24` for paced testing over a day on a machine that stays awake. Keep outputs private. This optional load test cannot qualify a stable release. The capacity fixture exercises 12 sites, 384 departments and 4,608 wired clients. It does not cover every possible combination of wireless and physical options.
 
 ## Plan a campus
 
@@ -103,6 +113,8 @@ The first row sets the hub. Keep existing allocations in the occupied CIDR field
 | `design-checks.csv` | Review passed checks, blockers and assumptions |
 | `addresses.csv`, `reservations.csv` | Compare VLANs, subnet boundaries, gateways, printer reservations and DHCP capacity |
 | `gateways.csv`, `ipv6.csv` | Check paired gateways and IPv6 assignments when selected |
+| `design-review.pdf`, `engineering.xlsx` | Private printable plans and spreadsheet with quantities, estimates, addressing and findings |
+| `virtual-validation.json` | Model checks for the current calculation |
 | `channels.csv`, `field-evidence.json` | Review radio reuse on modeled floors and collect private field observations |
 | `ports.csv`, `rack.csv`, `cables.csv` | Review switch allocation, growth reservations, rack occupancy and unmapped runs |
 | `hardware.csv`, `BOM.md` | Review equipment quantities and SGD cost assumptions |

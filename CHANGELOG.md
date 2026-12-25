@@ -1,6 +1,11 @@
 # Changelog
 
-## Validation suite
+## 1.0.0-rc.3
+
+- Added a guided office form, 100 editable example plans, project search, dark mode and an in-app guide. The private engineering ZIP now includes PDF and Excel summaries.
+- Added a two-node tagged VLAN packet test. Added release-only monitoring that checks every local HTTP sample over a continuous 24-hour window. Short stress tests do not count as release qualification.
+- Added request concurrency limits, login input controls, privacy headers and automated dependency inventories and audits.
+
 
 - Added 100 fictional office inventories, nine rejection cases and independent arithmetic checks. Repeatable generated tests cover 10,000 distinct address demands and additional lease and power boundaries.
 

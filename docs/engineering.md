@@ -1,4 +1,4 @@
-# Engineering guide for 0.2.0
+# Engineering guide for local network planning
 
 Use this workflow for a new office proposal and an engineer-supervised pilot. Work from the customer’s approved inventory and reserved address list. Keep the internal ZIP and field files private.
 

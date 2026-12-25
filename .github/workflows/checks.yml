@@ -70,6 +70,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose up -d --build --wait
+      - run: docker compose run --rm --no-deps planner python -m enterprise.soak smoke /tmp/smoke.jsonl --revision "$GITHUB_SHA"
       - run: curl -fsS http://127.0.0.1:8060/health
       - run: docker compose exec -T planner python -m enterprise.doctor --web
       - run: docker compose exec -T planner python -m enterprise.endurance --web --runs 1000
