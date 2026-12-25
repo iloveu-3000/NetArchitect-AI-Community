@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from designer import records
 from designer.models import Catalog
-from enterprise import __version__, advisor, catalogue, feed, field, radio, supply, team
+from enterprise import __version__, advisor, catalogue, feed, field, procurement, radio, supply, team
 from enterprise.access import credentials, invoke, login, logout
 from enterprise.coach import Question, explain
 from enterprise.delivery import customer_file
@@ -234,6 +234,14 @@ def create_app(file=None, web=WEB):
             raise HTTPException(502, str(error)) from None
         finally:
             CLOUD.release()
+
+    @app.post("/api/tenders")
+    def tenders(body: procurement.Compare):
+        return invoke(procurement.compare, body, preview(body.project))
+
+    @app.post("/api/alternatives")
+    def alternatives(query: radio.Study):
+        return invoke(advisor.alternatives, query)
 
     @app.post("/api/placement")
     def placement(query: radio.Study):

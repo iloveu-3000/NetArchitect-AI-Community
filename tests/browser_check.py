@@ -137,6 +137,12 @@ with sync_playwright() as p:
             )
         page.locator(".topology").screenshot(path="artifacts/topology.png")
         click("Reset diagram")
+        click("Compare")
+        click("Compare architectures")
+        expect(page.get_by_text("Suggested layout", exact=False)).to_be_visible()
+        with page.expect_download() as template:
+            click("Download supplier request")
+        assert "Installation and cabling" in template.value.path().read_text(encoding="utf-8-sig")
         print("Campus", page.locator(".estats").inner_text())
         print("errors", errors)
         assert not errors

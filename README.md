@@ -16,6 +16,12 @@ Under **Design → Topology**, trace an access switch, remove a device or link, 
 
 For **Wi-Fi**, enter both tested per-AP goodput and peak client Mbps to size by load. Enter a survey correction only if derived from comparable measurements. **Suggest an AP move** checks nearby positions for up to 12 APs, evaluates up to six finalists on the full sample grid and offers a move only if joint coverage improves without reducing signal coverage. Review the mounting location, cable run and overlap before applying. Verify improvements with independent measurements.
 
+### Compare design and procurement options
+
+In **Design → Compare**, rank alternate layouts at the selected site by single-link risks, cost and rack space. A split VLAN counts as a risk even if each half can reach a router. All sites retain their existing router count. Enable paired gateways in Requirements to evaluate redundant alternatives.
+
+The same tab generates a whole-project request. Keep every item and quantity unchanged. Enter the same supplier, reference, issue date, expiry, currency, SGD per currency unit and tax percentage on each row. Supply a positive equipment price and available quantity. Enter zero for any included services with no separate charge. Compare up to four CSVs. SGD, USD, EUR, GBP, MYR, THB, AUD and JPY are accepted. Enter agreed exchange rates and tax assumptions. Confirm these with the supplier. The separate internal comparison ranks reported stock first and then first-year cost. Saving a comparison never changes the design estimate or customer document.
+
 ## Start in Docker
 
 Install Docker with Compose v2. From a terminal run

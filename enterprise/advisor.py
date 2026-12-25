@@ -68,11 +68,18 @@ def findings(query):
         + (f"Budget balance SGD {delta:,.2f}." if doc.budget else "No ceiling set."),
         "Confirm dated supplier prices, licensing, wiring, labour and tax before quoting.",
     )
+    exposure = sum(
+        bool(case["unreachable"] or case["split"])
+        for case in site["fabric"]["cases"]
+        if case["kind"] == "Link"
+    )
     add(
         "resilience",
         2 if plan["links"] else 1,
-        f"{hw['bom'][0]['qty']} edge router(s) at this site. {len([e for e in plan['links'] if query.site in (e['hub'], e['spoke'])])} modeled WAN paths.",
-        "Decide how much downtime is acceptable during router or power failure.",
+        f"{hw['bom'][0]['qty']} edge router(s) at this site. {len([e for e in plan['links'] if query.site in (e['hub'], e['spoke'])])} modeled WAN paths. {exposure} individual LAN link failures can isolate access switches or partition a VLAN.",
+        "Compare redundant uplinks and paired gateways."
+        if exposure
+        else "Verify protocol recovery, independent power and DHCP availability.",
     )
     add(
         "addressing",
@@ -132,3 +139,47 @@ def advise(query, cloud=False):
         order = [k for k, v in matches.items() if re.search(v, query.question, re.I)]
     options.sort(key=lambda o: (order.index(o["topic"]) if o["topic"] in order else 9, -o["priority"]))
     return dict(mode="Gemini ranking" if cloud else "Local rules", blockers=errors, findings=options)
+
+
+def alternatives(query):
+    """Hold all other project inputs fixed when comparing one site layout."""
+    if not query.project.acknowledged or query.site > len(query.project.sites):
+        raise ValueError("Choose a reviewed site.")
+    options = []
+    for mode in ("branch", "collapsed", "campus"):
+        doc = query.project.model_copy(deep=True)
+        office = doc.sites[query.site - 1]
+        office.fabric.mode = mode
+        if mode != "branch" and not doc.edge_pair:
+            options.append(
+                dict(
+                    mode=mode,
+                    blockers=["Pair routers first. This comparison keeps all other sites unchanged."],
+                )
+            )
+            continue
+        try:
+            plan = plan_project(doc)
+        except ValueError as error:
+            options.append(dict(mode=mode, blockers=[str(error)]))
+            continue
+        site = plan["sites"][query.site - 1]
+        cases = site["fabric"]["cases"]
+        outages = sum(bool(c["unreachable"] or c["split"]) for c in cases if c["kind"] == "Link")
+        options.append(
+            dict(
+                mode=mode,
+                site_cost=site["hardware"]["total"],
+                cost=plan["summary"]["cost"],
+                rack=site["rack"]["used"],
+                outages=outages,
+                blockers=plan["errors"],
+            )
+        )
+    feasible = [o for o in options if not o["blockers"]]
+    return dict(
+        options=options,
+        recommendation=min(feasible, key=lambda o: (o["outages"], o["cost"], o["rack"]))["mode"]
+        if feasible
+        else None,
+    )

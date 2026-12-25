@@ -7,13 +7,33 @@ from designer.export import csv_bytes
 from enterprise.catalogue import INVENTORY, price
 
 
-def paths(graph, removed="", cut=""):
+def adjacency(graph, removed="", cut=""):
     neighbors = {k: [] for k in graph["nodes"] if k != removed}
     for link in graph["links"]:
         a, b = link["a"], link["b"]
         if link["id"] != cut and a in neighbors and b in neighbors:
             neighbors[a].append(b)
             neighbors[b].append(a)
+    return neighbors
+
+
+def split_domain(graph, removed="", cut=""):
+    edges = adjacency(graph, removed, cut)
+    access = [k for k in edges if k.startswith("SW")]
+    if not access:
+        return False
+    queue = [access[0]]
+    reached = set(queue)
+    for current in queue:
+        for other in edges[current]:
+            if other not in reached and not other.startswith("R"):
+                reached.add(other)
+                queue.append(other)
+    return not set(access).issubset(reached)
+
+
+def paths(graph, removed="", cut=""):
+    neighbors = adjacency(graph, removed, cut)
     found = {}
     for start in neighbors:
         if not start.startswith("SW"):
@@ -39,7 +59,8 @@ def scenarios(graph):
         lost = [node for node, path in remaining.items() if not path]
         if kind == "Device" and key.startswith("SW"):
             lost.append(key)
-        cases.append(dict(kind=kind, key=key, unreachable=lost, paths=remaining))
+        split = split_domain(graph, key if kind == "Device" else "", key if kind == "Link" else "")
+        cases.append(dict(kind=kind, key=key, unreachable=lost, paths=remaining, split=split))
 
     record("Normal", "Baseline", paths(graph))
     for e in graph["links"]:
@@ -149,6 +170,10 @@ def build(site, office, doc, plan):
     for k, node in nodes.items():
         node["ports"] = ports[k]
     graph["cases"] = scenarios(graph)
+    if any(c["split"] for c in graph["cases"]):
+        plan["warnings"].append(
+            f"{site['name']} · A single failure can partition a VLAN. Test first-hop redundancy and compare independent uplinks."
+        )
     hw["total"] = round(sum(r["total"] for r in hw["bom"]), 2)
 
 
@@ -178,7 +203,7 @@ def audit(site):
         dict(
             scope=site["name"],
             name="Single link, edge and upstream switch loss",
-            passed=all(not c["unreachable"] for c in required),
+            passed=all(not c["unreachable"] and not c["split"] for c in required),
             detail=f"{len(required) - 1} physical alternatives checked. Assumes convergence. Local access switch failure disconnects its clients.",
         ),
     ]
@@ -187,7 +212,14 @@ def audit(site):
 def export(archive, plan):
     ports = [["Site", "Link", "From", "Port", "To", "Port", "Gbps", "Media", "LACP"]]
     failures = [
-        ["Site", "Failure", "Component", "Unreachable access switches", "Surviving candidate paths"]
+        [
+            "Site",
+            "Failure",
+            "Component",
+            "Unreachable access switches",
+            "Split LAN",
+            "Surviving candidate paths",
+        ]
     ]
     inventory = [["Site", "Device", "Role", "Model", "Used ports", "Modeled ports"]]
     for site in plan["sites"]:
@@ -210,6 +242,7 @@ def export(archive, plan):
                     case["kind"],
                     case["key"],
                     " ".join(case["unreachable"]) or "None",
+                    "Yes" if case.get("split") else "No",
                     " / ".join(" → ".join(path) for path in case["paths"].values() if path),
                 ]
             )

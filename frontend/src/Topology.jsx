@@ -140,9 +140,11 @@ export default function Topology({ site }) {
       <div className="routebar" role="status">
         <strong>{path.length ? path.join(' → ') : selected + ' disconnected'}</strong>
         <span>
-          {view.unreachable.length
-            ? 'Lost access · ' + view.unreachable.join(', ')
-            : 'All access switches have a physical path'}
+          {view.split
+            ? 'VLAN partition · check both gateways'
+            : view.unreachable.length
+              ? 'Lost access · ' + view.unreachable.join(', ')
+              : 'All access switches have a physical path'}
         </span>
       </div>
       <div className="drawing">

@@ -6,7 +6,7 @@ from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from designer.export import csv_bytes
-from enterprise import fabric, field, simulators
+from enterprise import fabric, field, procurement, simulators
 
 
 def proposal(item):
@@ -98,6 +98,7 @@ def engineering(archive, item):
     review = [["Scope", "Check", "Status", "Evidence"]]
     plan = item["output"]
     fabric.export(archive, plan)
+    archive.writestr("supplier-request.csv", procurement.template(plan))
     if all("paired" in site for site in plan["sites"]):
         archive.writestr(
             "field-evidence.json", json.dumps(field.template(item["payload"], plan), indent=2)

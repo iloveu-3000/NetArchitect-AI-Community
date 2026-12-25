@@ -173,11 +173,12 @@ export function Connections({ site, Grid }) {
         clients. This analysis does not verify switching or routing protocol state.
       </p>
       <Grid
-        cols={['Scenario', 'Component', 'Lost access switches', 'Possible paths']}
+        cols={['Scenario', 'Component', 'Lost access switches', 'Split LAN', 'Possible paths']}
         rows={graph.cases.map((c) => [
           c.kind,
           c.key,
           c.unreachable.join(', ') || 'None',
+          c.split ? 'Yes' : 'No',
           Object.values(c.paths)
             .filter((path) => path.length)
             .map((path) => path.join(' → '))

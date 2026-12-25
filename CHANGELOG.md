@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- Added independent supplier comparison across eight currencies, exact item and quantity matching, stock checks, first-year costs and downloadable internal comparisons.
+- Added computed architectural alternatives and included critical link counts in the review evidence. No provider call is needed to compare alternatives.
+
 ## 0.5.0
 
 - Added wireless throughput sizing, survey correction and an optional placement search. Compare a suggested AP move before recalculating the design.

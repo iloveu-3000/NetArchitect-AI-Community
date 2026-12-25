@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { isUnsaved, reviewActions } from './draft.js'
 import './enterprise.css'
+import Compare from './Compare.jsx'
 import { Catalogue, Connections, SiteFabric } from './Campus.jsx'
 import { Supply, SiteSettings, Floor, Rack, Advice, Discussion } from './Studio.jsx'
 
@@ -883,6 +884,7 @@ function Design({ doc, plan, place, busy, cfg, user }) {
             'Checks',
             'Equipment',
             'Topology',
+            'Compare',
             'WAN & policy',
             'Wi-Fi',
             'Rack & cables',
@@ -896,6 +898,7 @@ function Design({ doc, plan, place, busy, cfg, user }) {
           ))}
         </div>
         {tab === 'Field review' && <FieldReview doc={doc} />}
+        {tab === 'Compare' && <Compare key={which} {...{ doc, which, Grid, request, money }} />}
         {tab === 'Topology' && <Connections key={which} {...{ site, Grid }} />}
         {tab === 'Device check' && <Inspect key={which} doc={doc} which={which} samples={cfg.samples} />}
         {tab === 'Checks' && (
