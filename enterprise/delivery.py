@@ -119,6 +119,8 @@ def engineering(archive, item):
         ]
     ]
     for s in plan["sites"]:
+        if v := s.get("cross6"):
+            families.append([s["name"], "Gi0/1", v["prefix"], v["r1"], v["r2"], "Routed crosslink"])
         if (rf := s.get("rf")) and "channels" in rf:
             for n, ch in enumerate(rf["channels"], 1):
                 channels.append(

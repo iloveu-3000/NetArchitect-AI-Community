@@ -1020,6 +1020,11 @@ function Design({ doc, plan, place, busy, cfg, user }) {
         {tab === 'WAN & policy' && (
           <>
             <p>{plan.vpn}</p>
+            {site.cross6 && (
+              <p>
+                IPv6 crosslink · {site.cross6.prefix} · R1 {site.cross6.r1} · R2 {site.cross6.r2}
+              </p>
+            )}
             {site.transit && (
               <p>
                 R1 and R2 routed crosslink · {site.transit} on Gi0/1. The primary tunnel uses R1 and the

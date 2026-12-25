@@ -26,6 +26,7 @@ def docker(*args, check=True, data=None):
 
 
 def run(image, frr=False):
+    results = []
     path = Path(__file__).resolve().parents[1] / "examples/paired-office.json"
     plan = plan_project(Project.model_validate_json(path.read_bytes()))
     if plan["errors"] or len(plan["sites"]) != 2 or len(plan["links"]) != 2:
@@ -58,6 +59,8 @@ def run(image, frr=False):
                 "net.ipv4.ip_forward=1",
                 "--sysctl",
                 "net.ipv6.conf.all.disable_ipv6=0",
+                "--sysctl",
+                "net.ipv6.conf.all.forwarding=1",
                 "--ulimit",
                 "nofile=4096:4096",
                 "--entrypoint",
@@ -116,6 +119,8 @@ def run(image, frr=False):
                     " exit",
                 ]
             execute(node, "ip", "-6", "addr", "add", address + "/127", "dev", other, "nodad")
+            cross = plan["sites"][0 if base == "hub" else 1]["cross6"]["r" + str(role)]
+            execute(node, "ip", "-6", "addr", "add", cross + "/127", "dev", first, "nodad")
             if frr:
                 for daemon in ("zebra", "ospfd"):
                     execute(node, "/usr/lib/frr/" + daemon, "-d", "-f", "/dev/null")
@@ -137,6 +142,11 @@ def run(image, frr=False):
                         'interface "' + port + '" { type ptp; cost ' + str(cost) + "; hello 1; dead 4; };"
                     )
                 lines.append("}; }")
+                lines += [
+                    "protocol kernel k6 { ipv6 { export all; }; }",
+                    "protocol ospf v3 lan6 { ipv6 { import all; }; area 0 {",
+                    *lines[4:],
+                ]
                 docker("exec", "-i", names[node], "tee", "/tmp/lab.conf", data="\n".join(lines) + "\n")
                 execute(node, "bird", "-c", "/tmp/lab.conf", "-s", "/tmp/bird.ctl", "-P", "/tmp/bird.pid")
         print(
@@ -148,11 +158,13 @@ def run(image, frr=False):
         for node, link in (("h1", primary), ("h2", backup)):
             execute(node, "ping", "-6", "-c", "2", "-W", "2", link["v6"]["r2"])
             print("PASS IPv6", node, link["v6"]["prefix"], flush=True)
+            results.append(dict(state="peer", family=6, network=link["v6"]["prefix"], passed=True))
         # Probe B1's address on the branch transit. Return traffic must reach H1's transit.
         target = str(branch[1])
 
         def probe(label, via):
-            deadline = time.monotonic() + 27
+            started = time.monotonic()
+            deadline = started + 38
             while time.monotonic() < deadline:
                 route = execute("h1", "ip", "route", "get", target, check=False)
                 if f"via {via} " in route:
@@ -160,7 +172,25 @@ def run(image, frr=False):
                         "h1", "ping", "-I", str(hub[1]), "-c", "2", "-W", "1", target, check=False
                     )
                     if " 0% packet loss" in reply:
-                        print("PASS", label, route.splitlines()[0], flush=True)
+                        if not frr:
+                            v6dst = plan["sites"][1]["cross6"]["r1"]
+                            v6src = plan["sites"][0]["cross6"]["r1"]
+                            device = "localpair" if label == "withdrawn" else "officewan"
+                            route6 = execute("h1", "ip", "-6", "route", "get", v6dst, check=False)
+                            if f"dev {device} " not in route6 or " 0% packet loss" not in execute(
+                                "h1", "ping", "-6", "-I", v6src, "-c", "2", "-W", "1", v6dst, check=False
+                            ):
+                                time.sleep(0.5)
+                                continue
+                            results.append(dict(state=label, family=6, device=device, passed=True))
+                            print("PASS IPv6", label, device, flush=True)
+                        elapsed = round(time.monotonic() - started, 2)
+                        results.append(
+                            dict(
+                                state=label, family=4, via=via, passed=True, verification_seconds=elapsed
+                            )
+                        )
+                        print("PASS IPv4", label, via, "verification seconds", elapsed, flush=True)
                         return
                 time.sleep(0.7)
             raise RuntimeError(
@@ -181,6 +211,7 @@ def run(image, frr=False):
         probe("withdrawn", str(hub[2]))
         execute("h1", "ip", "link", "set", wan, "up")
         probe("restored", primary["right"])
+        return dict(engine="FRRouting" if frr else "BIRD", topology="paired-office", checks=results)
 
 
 if __name__ == "__main__":
@@ -189,5 +220,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--frr", action="store_true", help="Use a compatible FRRouting image instead of BIRD"
     )
+    parser.add_argument("--report", type=Path, help="New JSON file for successful probe results")
     opts = parser.parse_args()
-    run(opts.image, opts.frr)
+    if opts.report and opts.report.exists():
+        parser.error("Choose a new report filename.")
+    result = run(opts.image, opts.frr)
+    if opts.report:
+        with opts.report.open("x", encoding="utf8") as stream:
+            json.dump(result, stream, indent=2)

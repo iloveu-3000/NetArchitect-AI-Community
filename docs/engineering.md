@@ -38,11 +38,11 @@ docker build -t na-community-bird:local labs
 python -m labs.failover
 ```
 
-The test creates four temporary routers on an internal bridge. Virtual links carry the planned /30 and /127 addresses. It checks both IPv6 peer links. It then checks IPv4 OSPF forwarding from the hub to the branch before, during and after a primary link outage. Look for five PASS lines. It verifies the next hop and a round-trip probe for each IPv4 state. It removes its containers and bridge on exit.
+The test creates four temporary routers on an internal bridge. Virtual links carry the planned /30 and /127 addresses. It checks both IPv6 peer links. With BIRD it then checks IPv4 OSPF and IPv6 OSPFv3 forwarding from the hub to the branch before, during and after a primary link outage. Look for eight PASS lines. The optional FRRouting path checks IPv4 OSPF and the two IPv6 peer links. Add `--report lab-result.json` for a new success report. Verification times include polling and ping duration. It verifies the next hop and a round-trip probe for each IPv4 state. It removes its containers and bridge on exit.
 
 A compatible FRRouting image can be tested with `python -m labs.failover --frr --image YOUR_LOCAL_IMAGE`. It must already contain iproute2, ping, vtysh, zebra and ospfd able to start with the container’s default capabilities plus NET_ADMIN. Some distributions require broader privileges. Use the included BIRD build in that case.
 
-Both implementations passed locally. This exercise tests the calculated addresses and route preferences using Linux routing software. It does not emulate Cisco HSRP, Junos, DHCP failover, IPsec, AP firmware, throughput or IPv6 route convergence. For licensed Cisco Modeling Labs, the engineering ZIP includes a separate LAN trunk exercise. Paired sites include a second router. Check image support independently.
+Both implementations passed locally. This exercise tests the calculated addresses and route preferences using Linux routing software. It does not emulate Cisco HSRP, Junos, DHCP failover, IPsec, AP firmware, throughput or vendor-specific IPv6 behavior. For licensed Cisco Modeling Labs, the engineering ZIP includes a separate LAN trunk exercise. Paired sites include a second router. Check image support independently.
 
 ## 3. Check switch selection and pricing
 

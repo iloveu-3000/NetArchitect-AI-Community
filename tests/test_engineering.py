@@ -133,6 +133,7 @@ def test_ipv6_suballocations(doc):
     for e in plan["links"]:
         n = IPv6Network(e["v6"]["prefix"])
         assert n.prefixlen == 127 and str(n[1]) == e["v6"]["r2"]
+    assert len({s["cross6"]["prefix"] for s in plan["sites"]}) == 2
     plan["links"][0]["v6"] = plan["links"][1]["v6"]
     assert any(not c["passed"] for c in audit.inspect(plan, doc))
 

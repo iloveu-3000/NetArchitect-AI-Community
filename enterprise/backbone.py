@@ -61,6 +61,10 @@ def prefixes(plan, doc):
         for i, link in enumerate(plan["links"], 1):
             net = IPv6Network((int(block.network_address) + i * 2, 127))
             link["v6"] = dict(prefix=str(net), r1=str(net[0]), r2=str(net[1]), use="Point-to-point")
+        if doc.edge_pair:
+            for i, site in enumerate(plan["sites"], len(plan["links"]) + 1):
+                cross = IPv6Network((int(block.network_address) + i * 2, 127))
+                site["cross6"] = dict(prefix=str(cross), r1=str(cross[0]), r2=str(cross[1]))
     plan["warnings"].append(
         "IPv6 allocation only. Verify ownership, DNS, RA lifetimes, ICMPv6, routing and equivalent firewall controls before activation. Guest IPv6 stays on hold."
     )
@@ -79,6 +83,12 @@ def extra_checks(plan, doc):
         nets = []
         valid = True
         for site in plan["sites"]:
+            if doc.edge_pair and plan["links"]:
+                cross = site["cross6"]
+                net = IPv6Network(cross["prefix"])
+                valid &= net.prefixlen == 127 and net.subnet_of(IPv6Network(plan["wan6"]))
+                valid &= (str(net[0]), str(net[1])) == (cross["r1"], cross["r2"])
+                nets.append(net)
             for row in site["allocations"]:
                 net = IPv6Network(row["v6"]["prefix"])
                 valid &= net.prefixlen == 64 and net.subnet_of(IPv6Network(site["ipv6"]))

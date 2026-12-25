@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Reserved and audited /127s for the routed edge crosslinks. BIRD checks IPv4 and IPv6 gateway-to-gateway reachability over both paths during link withdrawal and recovery. The optional JSON report records successful probes and verification durations.
+
 ## 0.6.0
 
 - Added independent supplier comparison across eight currencies, exact item and quantity matching, stock checks, first-year costs and downloadable internal comparisons.
