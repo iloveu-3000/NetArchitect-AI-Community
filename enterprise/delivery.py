@@ -98,6 +98,8 @@ def engineering(archive, item):
     review = [["Scope", "Check", "Status", "Evidence"]]
     plan = item["output"]
     fabric.export(archive, plan)
+    if plan.get("simulation"):
+        archive.writestr("virtual-validation.json", json.dumps(plan["simulation"], indent=2))
     archive.writestr("supplier-request.csv", procurement.template(plan))
     if all("paired" in site for site in plan["sites"]):
         archive.writestr(

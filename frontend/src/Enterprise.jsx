@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { isUnsaved, reviewActions } from './draft.js'
 import './enterprise.css'
+import Validation from './Validation.jsx'
 import Compare from './Compare.jsx'
 import { Catalogue, Connections, SiteFabric } from './Campus.jsx'
 import { Supply, SiteSettings, Floor, Rack, Advice, Discussion } from './Studio.jsx'
@@ -930,6 +931,7 @@ function Design({ doc, plan, place, busy, cfg, user }) {
           {[
             'Addressing',
             'Checks',
+            'Virtual lab',
             'Equipment',
             'Topology',
             'Compare',
@@ -949,10 +951,12 @@ function Design({ doc, plan, place, busy, cfg, user }) {
         {tab === 'Compare' && <Compare key={which} {...{ doc, which, Grid, request, money }} />}
         {tab === 'Topology' && <Connections key={which} {...{ site, Grid }} />}
         {tab === 'Device check' && <Inspect key={which} doc={doc} which={which} samples={cfg.samples} />}
+        {tab === 'Virtual lab' && <Validation key={plan.simulation?.design} {...{ plan, doc, Grid }} />}
         {tab === 'Checks' && (
           <>
             <h3>
-              Design verification · {plan.audit.filter((c) => c.passed).length} of {plan.audit.length} passed
+              {plan.errors.length ? 'Design blocked' : 'Design verification'} ·{' '}
+              {plan.audit.filter((c) => c.passed).length} of {plan.audit.length} passed
             </h3>
             <p>
               These checks cover the calculated project. Verify forwarding, security rules and wireless

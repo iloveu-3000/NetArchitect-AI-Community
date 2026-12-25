@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.2
+
+- Added per-project model checks for generated access trunks, ports, guest IPv4 rules, addressing, DHCP, WAN advertisements and alternate paths. Hard limits now appear in the audit counter.
+- The isolated packet lab accepts a private dual-stack paired project and branch number. The dashboard checks the report against design, branch and expected probes. Access to Docker remains outside the web service. Field acceptance stays separate.
+
 ## 1.0.0-rc.1
 
 - Added a Windows launcher and a local self-check for the dashboard, example plan, physical paths, project assignments, private and customer exports, unfilled evidence and encrypted recovery.

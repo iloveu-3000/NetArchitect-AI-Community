@@ -6,7 +6,20 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
-**1.0.0-rc.1 · Candidate for controlled pilots.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+**1.0.0-rc.2 · Candidate for controlled pilots.** Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+
+## Validate a new design
+
+Open **Design → Virtual lab**. The model reads the planner's own generated drafts, models WAN costs and screens individual link cuts. It does not simulate a vendor operating system. Check assumptions under Review. Hard limits block proposals. The engineering ZIP includes `virtual-validation.json`.
+
+For a separate four-router packet test, export your reviewed project to a private folder. Use paired gateways, IPv6 and at least two sites. From a native checkout with the Python requirements installed and Docker running, execute
+
+```sh
+docker build -t na-community-bird:local labs
+python -m labs.failover --project ../project.json --branch 2 --report ../lab-2.json
+```
+
+Select the same branch and import its report under Virtual lab. Repeat for each branch. A report match checks consistency, not authenticity. BIRD tests both IP families. The optional FRRouting image tests IPv4 routing and direct IPv6 peers. The exercise uses planned transit addresses and costs. VLAN, DHCP, ACL and NAT behavior are outside the packet test. Keep reports private.
 
 ## Plan a campus
 

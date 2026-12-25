@@ -1,4 +1,4 @@
-"""Exercise the paired-office example on four isolated Linux routers with BIRD or FRRouting.
+"""Exercise a selected hub and branch on four isolated Linux routers with BIRD or FRRouting.
 
 No host networking, host mounts, published ports, customer inputs or device credentials.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from enterprise.models import Project
 from enterprise.planning import plan_project
+from planner.request import _unique_keys
 
 
 def docker(*args, check=True, data=None):
@@ -25,14 +26,26 @@ def docker(*args, check=True, data=None):
     return p.stdout.decode(errors="replace").strip()
 
 
-def run(image, frr=False):
+def select_project(path=None, spoke=2):
+    file = Path(path) if path else Path(__file__).resolve().parents[1] / "examples/paired-office.json"
+    if not 0 < file.stat().st_size <= 1000000:
+        raise ValueError("Use a project file up to 1 MB.")
+    raw = json.loads(file.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_keys)
+    if not isinstance(raw, dict):
+        raise ValueError("Use a project object.")
+    raw["acknowledged"] = True
+    plan = plan_project(Project.model_validate(raw))
+    if plan["errors"] or spoke not in plan["simulation"]["lab_branches"]:
+        raise ValueError(
+            "Choose a valid paired IPv4 and IPv6 design and an existing branch number from 2 onwards."
+        )
+    return plan, [link for link in plan["links"] if link["spoke"] == spoke]
+
+
+def run(image, frr=False, path=None, spoke=2):
     results = []
-    path = Path(__file__).resolve().parents[1] / "examples/paired-office.json"
-    plan = plan_project(Project.model_validate_json(path.read_bytes()))
-    if plan["errors"] or len(plan["sites"]) != 2 or len(plan["links"]) != 2:
-        raise ValueError("Use the unmodified paired-office example.")
-    primary, backup = plan["links"]
-    hub, branch = [IPv4Network(s["transit"]) for s in plan["sites"]]
+    plan, (primary, backup) = select_project(path, spoke)
+    hub, branch = [IPv4Network(plan["sites"][i]["transit"]) for i in [0, spoke - 1]]
     tag = "na-test-" + uuid.uuid4().hex[:10]
     interfaces = {node: {} for node in ("h1", "h2", "b1", "b2")}
     names = {node: tag + "-" + node for node in interfaces}
@@ -119,7 +132,7 @@ def run(image, frr=False):
                     " exit",
                 ]
             execute(node, "ip", "-6", "addr", "add", address + "/127", "dev", other, "nodad")
-            cross = plan["sites"][0 if base == "hub" else 1]["cross6"]["r" + str(role)]
+            cross = plan["sites"][0 if base == "hub" else spoke - 1]["cross6"]["r" + str(role)]
             execute(node, "ip", "-6", "addr", "add", cross + "/127", "dev", first, "nodad")
             if frr:
                 for daemon in ("zebra", "ospfd"):
@@ -173,7 +186,7 @@ def run(image, frr=False):
                     )
                     if " 0% packet loss" in reply:
                         if not frr:
-                            v6dst = plan["sites"][1]["cross6"]["r1"]
+                            v6dst = plan["sites"][spoke - 1]["cross6"]["r1"]
                             v6src = plan["sites"][0]["cross6"]["r1"]
                             device = "localpair" if label == "withdrawn" else "officewan"
                             route6 = execute("h1", "ip", "-6", "route", "get", v6dst, check=False)
@@ -211,11 +224,19 @@ def run(image, frr=False):
         probe("withdrawn", str(hub[2]))
         execute("h1", "ip", "link", "set", wan, "up")
         probe("restored", primary["right"])
-        return dict(engine="FRRouting" if frr else "BIRD", topology="paired-office", checks=results)
+        return dict(
+            engine="FRRouting" if frr else "BIRD",
+            topology="hub-to-branch",
+            branch=spoke,
+            design=plan["simulation"]["design"],
+            checks=results,
+        )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path, help="Private project.json exported by the planner")
+    parser.add_argument("--branch", type=int, default=2)
     parser.add_argument("--image", default="na-community-bird:local")
     parser.add_argument(
         "--frr", action="store_true", help="Use a compatible FRRouting image instead of BIRD"
@@ -224,7 +245,10 @@ if __name__ == "__main__":
     opts = parser.parse_args()
     if opts.report and opts.report.exists():
         parser.error("Choose a new report filename.")
-    result = run(opts.image, opts.frr)
+    try:
+        result = run(opts.image, opts.frr, opts.project, opts.branch)
+    except (ValueError, RecursionError):
+        parser.error("Use a valid dual-stack paired project with no blockers. Check the branch number.")
     if opts.report:
         with opts.report.open("x", encoding="utf8") as stream:
             json.dump(result, stream, indent=2)

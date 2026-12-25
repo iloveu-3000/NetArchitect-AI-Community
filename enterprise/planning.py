@@ -7,7 +7,18 @@ from math import ceil, sqrt
 from designer.advisor import advise
 from designer.planning import design, network
 from designer.render import internal_dns
-from enterprise import __version__, audit, backbone, catalogue, fabric, physical, radio, supply, switches
+from enterprise import (
+    __version__,
+    audit,
+    backbone,
+    catalogue,
+    fabric,
+    physical,
+    radio,
+    supply,
+    switches,
+    validation,
+)
 from planner.vlsm import _unallocated
 
 CATALOG = {
@@ -314,4 +325,14 @@ def plan_project(project):
             message = finding["scope"] + " · " + finding["name"]
             if message not in result["errors"]:
                 result["errors"].append(message)
+    result["simulation"] = validation.simulate(project, result)
+    for row in result["simulation"]["checks"]:
+        if row["status"] == "Blocked":
+            result["errors"].append(row["scope"] + " · " + row["test"])
+    for msg in dict.fromkeys(result["errors"]):
+        if not any(not r["passed"] and r["scope"] + " · " + r["name"] == msg for r in result["audit"]):
+            result["audit"].append(
+                dict(scope="Project", name="Blocking finding", passed=False, detail=msg)
+            )
+    result["simulation"]["blockers"] = list(result["errors"])
     return result
