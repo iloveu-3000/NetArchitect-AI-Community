@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- The stable release covers local office network planning with engineer review. It includes guided inventory entry, IPv4 and optional IPv6 plans, draft configuration checks, diagrams, virtual lab reports and private PDF and Excel handovers.
+- The rc.3 build completed 24 uninterrupted hours of isolated HTTP testing across 100 fictional inventories. All 4,317 requests passed with zero restarts. Only version labels and release documentation changed for 1.0.0.
+- Before sharing an existing project, recalculate it and recheck the design. The planner version is part of the design fingerprint, so earlier lab reports need a new run.
+- No physical devices or customer deployments were tested. Use the [pilot guide](docs/pilot.md) for site surveys, equipment checks and acceptance.
+
 ## 1.0.0-rc.3
 
 - Added a guided office form, 100 editable example plans, project search, dark mode and an in-app guide. The private engineering ZIP now includes PDF and Excel summaries.

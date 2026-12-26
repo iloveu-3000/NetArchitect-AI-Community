@@ -6,7 +6,7 @@
 
 ![Multi-site office network design for the fictional Meridian Freight example](docs/design.png)
 
-**1.0.0-rc.3 · Release candidate for local office planning.** See [the release checks](docs/release.md). Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
+**1.0.0 · Stable release for local office planning with engineer review.** Testing used synthetic inventories and virtual labs. Physical equipment and customer sites remain unverified. See [the release checks](docs/release.md). Use the [pilot guide](docs/pilot.md) to compare a saved revision with named hardware, field measurements, supplier stock and independent approval. The application does not connect to or configure production equipment.
 
 ## First project
 
